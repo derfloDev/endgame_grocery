@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/errors";
 import { fetchEntries } from "../../api/entries";
+import { pruneEntryImageCache } from "../../api/entryImages";
 import { fetchRecentlyUsed } from "../../api/history";
 import { fetchList, markListViewed, renameList as renameListRequest } from "../../api/lists";
 import type { Entry, List } from "../../types";
@@ -53,6 +54,8 @@ export function useListDetailData({
   const entriesAccessorRef = useRef<() => Entry[]>(() => []);
   const getEntries = useCallback(() => entriesAccessorRef.current(), []);
   const recentlyUsed = useRecentlyUsed({ active, getEntries, listId, token });
+  const recentlyUsedItemsRef = useRef(recentlyUsed.items);
+  recentlyUsedItemsRef.current = recentlyUsed.items;
   const history = recentlyUsed.commands;
   const entryList = useListEntries({ active, clearError, currentUserId, history, listId, reportError, resolvedIds, token });
   entriesAccessorRef.current = entryList.getEntries;
@@ -131,6 +134,12 @@ export function useListDetailData({
         // local completion badges just as subsequent SSE/recovery reloads do.
         const nextEntries = applyServerEntries(entriesResult.entries ?? [], isStillPending);
         history.replaceFromServer(historyResult?.history ?? [], nextEntries);
+        // Cached photos of entries that are gone or lost their photo are not needed any more.
+        if (!entriesResult.offline) {
+          void pruneEntryImageCache(listId, entriesResult.entries ?? []).catch((pruneError: unknown) => {
+            console.error("Failed to prune cached entry images.", pruneError);
+          });
+        }
 
         void markListViewed(token, listId).catch((viewError) => {
           console.error("Failed to mark list viewed.", viewError);
@@ -209,17 +218,26 @@ export function useListDetailData({
       .catch((refreshError: unknown) => console.error("Failed to refresh the list.", refreshError));
   }, [listId, token]);
 
-  /** Re-adds a suggestion from the history; it comes back when adding fails. */
+  /**
+   * Re-adds a suggestion from the history; it comes back when adding fails. The photo of the done
+   * entry it came from is copied: the history item names it, or else (completed just now, before
+   * the history caught up) the newest done entry with that text and a photo.
+   */
   const addRecentlyUsedEntry = useCallback(
     async (text: string, icon: string | null, details?: string): Promise<void> => {
+      const historyItem = recentlyUsedItemsRef.current.find((item) => item.text === text);
+      const doneEntry = getEntries()
+        .filter((entry) => entry.status === "done" && entry.text === text && entry.image_updated_at && !entry.id.startsWith("temp-"))
+        .sort((left, right) => (right.updated_at ?? "").localeCompare(left.updated_at ?? ""))[0];
+      const imageFromEntryId = historyItem?.imageEntryId ?? doneEntry?.id;
       const restore = history.reserve(text);
-      const didAdd = await addEntry(text, icon, details ?? "");
+      const didAdd = await addEntry(text, icon, details ?? "", { kind: "keep" }, imageFromEntryId);
 
       if (!didAdd) {
         restore();
       }
     },
-    [addEntry, history]
+    [addEntry, getEntries, history]
   );
 
   const isOwner = list?.is_owner ?? false;

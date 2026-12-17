@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createTemporaryId } from "../../api/client";
 import { createEntriesCacheKey, createEntry, fetchEntries, updateEntry } from "../../api/entries";
+import { deleteEntryImage, EntryImageSaveError, uploadEntryImage } from "../../api/entryImages";
 import { listOfflineMutations, writeCachedResource } from "../../api/offlineStore";
 import { SSE_EVENTS } from "../../api/sseEvents";
 import type { EntrySseEventType } from "../../api/sseEvents";
+import type { EntryImageChange } from "../../components/EntryImagePicker/EntryImagePicker";
 import type { Entry, Suggestion } from "../../types";
 import {
   applyEntryEvent,
@@ -37,6 +39,9 @@ interface UseListEntriesOptions {
  * The entries of one list: loading, live patching from SSE events and the write commands
  * (`addEntry`, `toggleEntry`, `editEntry`). Failures go to `reportError`; nothing here exposes a
  * state setter.
+ *
+ * Photos are uploaded or removed after the entry itself is saved, and never queued offline: a
+ * photo that cannot be saved leaves the entry as it is and reports an `EntryImageSaveError`.
  */
 export function useListEntries({
   active,
@@ -231,9 +236,59 @@ export function useListEntries({
   const handleEntryUpdated = useCallback((data: Record<string, unknown>) => handleEntryEvent(SSE_EVENTS.entryUpdated, data), [handleEntryEvent]);
   const handleEntryDeleted = useCallback((data: Record<string, unknown>) => handleEntryEvent(SSE_EVENTS.entryDeleted, data), [handleEntryEvent]);
 
-  /** Adds an entry right away (shown as queued) and sends it; resolves whether it was accepted. */
+  /** Replaces one entry by the server's copy (after a photo was saved). */
+  const applyServerEntry = useCallback(
+    (serverEntry: Entry): Promise<void> =>
+      updateEntries((currentEntries) =>
+        sortEntries(
+          currentEntries.map((currentEntry) => (currentEntry.id === serverEntry.id ? { ...currentEntry, ...serverEntry } : currentEntry))
+        )
+      ),
+    [updateEntries]
+  );
+
+  /** Uploads or removes the photo of a saved entry; resolves whether that worked (reported if not). */
+  const saveEntryImage = useCallback(
+    async (entryId: string, image: EntryImageChange): Promise<boolean> => {
+      if (image.kind === "keep") {
+        return true;
+      }
+
+      // An entry still waiting in the offline queue has no server id yet; photos are never queued.
+      if (entryId.startsWith("temp-")) {
+        reportError(new EntryImageSaveError());
+        return false;
+      }
+
+      try {
+        const result =
+          image.kind === "set"
+            ? await uploadEntryImage(listId, entryId, image.blob, token)
+            : await deleteEntryImage(listId, entryId, token);
+
+        await applyServerEntry(result.entry);
+        return true;
+      } catch (imageError) {
+        reportError(new EntryImageSaveError(imageError));
+        return false;
+      }
+    },
+    [applyServerEntry, listId, reportError, token]
+  );
+
+  /**
+   * Adds an entry right away (shown as queued) and sends it; resolves whether it was accepted.
+   * `image` is uploaded once the server created the entry. `imageFromEntryId` names a done entry
+   * whose photo the server copies (re-adding from "recently used"; also works when queued).
+   */
   const addEntry = useCallback(
-    async (text: string, icon: string | null, details = ""): Promise<boolean> => {
+    async (
+      text: string,
+      icon: string | null,
+      details = "",
+      image: EntryImageChange = { kind: "keep" },
+      imageFromEntryId?: string
+    ): Promise<boolean> => {
       const trimmed = text.trim();
 
       if (!trimmed) {
@@ -258,7 +313,7 @@ export function useListEntries({
         const result = await createEntry(
           listId,
           token,
-          { text: trimmed, icon: icon ?? null, details },
+          { text: trimmed, icon: icon ?? null, details, ...(imageFromEntryId ? { imageFromEntryId } : {}) },
           { tempId: temporaryEntry.id }
         );
 
@@ -269,6 +324,13 @@ export function useListEntries({
             // keep it twice.
             : replaceTemporaryEntry(currentEntries, temporaryEntry.id, result.entry)
         );
+
+        if (image.kind === "set") {
+          // A queued create has no server id yet; photos are never queued, so it is lost.
+          if (result?.queued) reportError(new EntryImageSaveError());
+          else await saveEntryImage(result.entry.id, image);
+        }
+
         return true;
       } catch (submitError) {
         await updateEntries((currentEntries) =>
@@ -280,7 +342,7 @@ export function useListEntries({
         inFlightTempIdsRef.current.delete(temporaryEntry.id);
       }
     },
-    [clearError, listId, reportError, token, updateEntries]
+    [clearError, listId, reportError, saveEntryImage, token, updateEntries]
   );
 
   /** Completes or reopens an entry optimistically; undone when the request fails. */
@@ -354,9 +416,18 @@ export function useListEntries({
     [clearError, history, listId, reportError, token, updateEntries]
   );
 
-  /** Saves new text, icon and details of an entry; resolves whether it was accepted. */
+  /**
+   * Saves new text, icon and details of an entry, then its photo; resolves whether all of it was
+   * accepted. The `PATCH` is only sent when text, icon or details changed.
+   */
   const editEntry = useCallback(
-    async (entryId: string, text: string, iconName: string | null, details = ""): Promise<boolean> => {
+    async (
+      entryId: string,
+      text: string,
+      iconName: string | null,
+      details = "",
+      image: EntryImageChange = { kind: "keep" }
+    ): Promise<boolean> => {
       const trimmed = text.trim();
 
       if (!trimmed) {
@@ -367,6 +438,17 @@ export function useListEntries({
         clearError();
         const nextIcon = iconName ?? null;
         const nextDetails = normalizeEntryDetails(details);
+        const current = entriesRef.current.find((entry) => entry.id === entryId);
+        const isUnchanged =
+          current !== undefined &&
+          current.text === trimmed &&
+          (current.icon ?? null) === nextIcon &&
+          (current.details ?? null) === nextDetails;
+
+        if (isUnchanged) {
+          return await saveEntryImage(entryId, image);
+        }
+
         const result = await updateEntry(listId, entryId, token, { text: trimmed, icon: nextIcon, details });
 
         await updateEntries((currentEntries) =>
@@ -383,13 +465,19 @@ export function useListEntries({
             )
           )
         );
-        return true;
+
+        if (image.kind !== "keep" && result?.queued) {
+          reportError(new EntryImageSaveError());
+          return false;
+        }
+
+        return await saveEntryImage(entryId, image);
       } catch (submitError) {
         reportError(submitError);
         return false;
       }
     },
-    [clearError, listId, reportError, token, updateEntries]
+    [clearError, listId, reportError, saveEntryImage, token, updateEntries]
   );
 
   // The offline queue resolved temporary ids: show the real entry instead of the queued one without

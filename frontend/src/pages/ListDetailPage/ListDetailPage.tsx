@@ -25,7 +25,7 @@ import { getChangeKind, getInitials } from "./listDetailUtils";
 import { useEntryTiles } from "./useEntryTiles";
 import { useListDetailData } from "./useListDetailData";
 import { useListLifecycleEvents } from "./useListLifecycleEvents";
-import { AddItemSheet, ListOptionsSheet, RenameListSheet, ShareListSheet } from "./lazySheets";
+import { AddItemSheet, ImageViewerSheet, ListOptionsSheet, RenameListSheet, ShareListSheet } from "./lazySheets";
 import type { Entry } from "../../types";
 
 export default function ListDetailPage(): ReactElement {
@@ -44,6 +44,7 @@ export default function ListDetailPage(): ReactElement {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showAddItem, setShowAddItem] = useState<boolean>(false);
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
+  const [viewingEntryId, setViewingEntryId] = useState<string | null>(null);
   const [showOptions, setShowOptions] = useState<boolean>(false);
   const [showRename, setShowRename] = useState<boolean>(false);
   const [showShare, setShowShare] = useState<boolean>(false);
@@ -168,12 +169,24 @@ export default function ListDetailPage(): ReactElement {
     else await subscribe();
   }
 
-  const { handleEdit, handleToggle, normalizedSearchQuery, openEntries, visibleEntries } = useEntryTiles({
+  const { handleEdit, handleToggle, handleViewImage, normalizedSearchQuery, openEntries, visibleEntries } = useEntryTiles({
     entries,
     onEdit: setEditingEntry,
     onToggle: (entry) => void toggleEntry(entry),
+    onViewImage: (entry) => setViewingEntryId(entry.id),
     searchQuery
   });
+  // Looked up by id, so the viewer follows live changes (a new photo, a status change elsewhere).
+  // The viewer closes by itself when the entry or its photo is gone, e.g. removed by another member.
+  const viewingEntry = viewingEntryId
+    ? (entries.find((entry) => entry.id === viewingEntryId && entry.image_updated_at) ?? null)
+    : null;
+  const isViewingGone = viewingEntryId !== null && viewingEntry === null;
+
+  useEffect(() => {
+    // Forget the closed viewer, so a photo added again later does not reopen it.
+    if (isViewingGone) setViewingEntryId(null);
+  }, [isViewingGone]);
   const { changedDoneTexts, visibleRecentlyUsed } = getRecentlyUsedDisplayState(recentlyUsed, entries, openEntries);
   const visibleMemberBadges = list?.is_owner ? members.filter((member) => !member.is_owner) : [];
   const shouldSuppressEntryError = isSessionExpiredError(error);
@@ -269,8 +282,10 @@ export default function ListDetailPage(): ReactElement {
                       key={entry.id}
                       changeKind={getChangeKind(entry)}
                       entry={entry}
+                      listId={listId}
                       onEdit={handleEdit}
                       onToggle={handleToggle}
+                      onViewImage={handleViewImage}
                     />
                   ))}
                 </div>
@@ -280,6 +295,7 @@ export default function ListDetailPage(): ReactElement {
             <RecentlyUsedSection
               changedDoneTexts={changedDoneTexts}
               items={visibleRecentlyUsed}
+              listId={listId}
               onAdd={(text, icon, details) => void addRecentlyUsedEntry(text, icon, details)}
               onDismiss={dismissRecentlyUsedEntry}
             />
@@ -292,7 +308,7 @@ export default function ListDetailPage(): ReactElement {
         <AddItemSheet
           listId={listId}
           open={showAddItem}
-          onAdd={(text, icon, details) => addEntry(text, icon, details)}
+          onAdd={(text, icon, details, image) => addEntry(text, icon, details, image)}
           onClose={() => setShowAddItem(false)}
         />
       </DeferredSheet>
@@ -300,16 +316,21 @@ export default function ListDetailPage(): ReactElement {
         <AddItemSheet
           initialDetails={editingEntry?.details ?? ""}
           initialIconName={editingEntry?.icon ?? null}
+          initialImage={
+            editingEntry?.image_updated_at
+              ? { listId, entryId: editingEntry.id, version: editingEntry.image_updated_at }
+              : null
+          }
           initialText={editingEntry?.text ?? ""}
           listId={listId}
           mode="edit"
           open={Boolean(editingEntry)}
-          onAdd={async (text, icon, details) => {
+          onAdd={async (text, icon, details, image) => {
             if (!editingEntry) {
               return false;
             }
 
-            const didSaveEntry = await editEntry(editingEntry.id, text, icon, details);
+            const didSaveEntry = await editEntry(editingEntry.id, text, icon, details, image);
             if (didSaveEntry) {
               setEditingEntry(null);
             }
@@ -317,6 +338,19 @@ export default function ListDetailPage(): ReactElement {
             return didSaveEntry;
           }}
           onClose={() => setEditingEntry(null)}
+        />
+      </DeferredSheet>
+      <DeferredSheet open={Boolean(viewingEntry)}>
+        <ImageViewerSheet
+          entry={viewingEntry}
+          listId={listId}
+          open={Boolean(viewingEntry)}
+          onClose={() => setViewingEntryId(null)}
+          onEdit={(entry) => {
+            setViewingEntryId(null);
+            setEditingEntry(entry);
+          }}
+          onToggle={(entry) => void toggleEntry(entry)}
         />
       </DeferredSheet>
       <DeferredSheet open={showOptions}>

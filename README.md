@@ -27,6 +27,7 @@ Plan, share and tick off groceries together — with live updates, offline suppo
 
 - **Shared lists and invites** — create lists, share them with family or flatmates by email invite and see who is on them.
 - **Fast item entry** — add items with optional details (quantity, brand), autocomplete with typo tolerance and a recently used history.
+- **Photos for items** — attach a photo from the camera, the gallery or the clipboard, so whoever shops buys exactly the right product. Tap the thumbnail to see it full screen; photos come back when an item is added again from recently used.
 - **Icons for every item** — icons are suggested locally in your browser, so item text never leaves your device. Pick another icon any time.
 - **Live updates** — changes by other members appear immediately, without reloading.
 - **Notifications** — optional browser push messages when someone adds items to a shared list, batched so they do not spam.

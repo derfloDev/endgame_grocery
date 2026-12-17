@@ -14,6 +14,11 @@ interface EntryPayload {
   details?: string;
 }
 
+interface CreateEntryPayload extends EntryPayload {
+  /** A done entry of the same list whose photo the server copies to the new entry. */
+  imageFromEntryId?: string;
+}
+
 interface CreateEntryOptions {
   tempId?: string;
 }
@@ -57,12 +62,13 @@ export function fetchEntries(listId: string, token: string, options: CachedReadO
 export function createEntry(
   listId: string,
   token: string,
-  { text, icon, details }: EntryPayload,
+  { text, icon, details, imageFromEntryId }: CreateEntryPayload,
   options: CreateEntryOptions = {}
 ): Promise<EntryMutationResponse> {
   return sendEntryRequest<EntryMutationResponse>(listId, token, "", {
     method: "POST",
-    payload: { text, icon, details },
+    // Also kept when the create is queued offline: the server copies the photo when it drains.
+    payload: { text, icon, details, ...(imageFromEntryId ? { image_from_entry_id: imageFromEntryId } : {}) },
     queueMeta: {
       resourceType: "entry",
       tempId: options.tempId ?? ""

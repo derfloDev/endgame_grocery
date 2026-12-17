@@ -1,13 +1,18 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../index.css";
 import AddItemSheet from "./AddItemSheet";
 import { primeIconWorker } from "../../workers/iconWorkerClient";
 
 vi.mock("../../workers/iconWorkerClient", () => ({ primeIconWorker: vi.fn() }));
+vi.mock("../../utils/imageCompression", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/imageCompression")>()),
+  compressImage: vi.fn(async () => new Blob(["small"], { type: "image/webp" }))
+}));
+vi.mock("../../hooks/useEntryImage", () => ({ useEntryImage: vi.fn(() => ({ url: null, status: "idle" })) }));
 
 const cssSource = [
   "../../index.css",
@@ -130,7 +135,7 @@ describe("AddItemSheet", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "");
+    expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "", { kind: "keep" });
   }, 20000);
 
   it("styles the icon browser toggle as an inline text link", () => {
@@ -203,7 +208,7 @@ describe("AddItemSheet", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Gemüse", "IconTrash", "");
+    expect(onAdd).toHaveBeenCalledWith("Gemüse", "IconTrash", "", { kind: "keep" });
   }, 20000);
 
   it("submits typed details as the third onAdd argument", async () => {
@@ -214,7 +219,7 @@ describe("AddItemSheet", () => {
     fireEvent.change(screen.getByLabelText("Details (optional)"), { target: { value: "500 g" } });
     await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Reis", null, "500 g");
+    expect(onAdd).toHaveBeenCalledWith("Reis", null, "500 g", { kind: "keep" });
   });
 
   it("submits the title input with Enter and exposes a done keyboard action", () => {
@@ -226,7 +231,7 @@ describe("AddItemSheet", () => {
     fireEvent.keyDown(titleInput, { key: "Enter" });
 
     expect(titleInput.getAttribute("enterkeyhint")).toBe("done");
-    expect(onAdd).toHaveBeenCalledWith("Reis", null, "");
+    expect(onAdd).toHaveBeenCalledWith("Reis", null, "", { kind: "keep" });
   });
 
   it("supports edit mode with prefilled text and icon state", async () => {
@@ -269,7 +274,7 @@ describe("AddItemSheet", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Milch", "Banana", "2L");
+    expect(onAdd).toHaveBeenCalledWith("Milch", "Banana", "2L", { kind: "keep" });
   });
 
   it("keeps a custom icon when only the details are edited", async () => {
@@ -291,7 +296,7 @@ describe("AddItemSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
 
     // "Milch" would suggest IconMilk; the stored icon must win while the text is untouched.
-    expect(onAdd).toHaveBeenCalledWith("Milch", "IconCarrot", "3L");
+    expect(onAdd).toHaveBeenCalledWith("Milch", "IconCarrot", "3L", { kind: "keep" });
   });
 
   it("adopts the new suggestion once the text of an edited entry changes", async () => {
@@ -311,7 +316,7 @@ describe("AddItemSheet", () => {
     fireEvent.change(screen.getByLabelText("Edit item"), { target: { value: "Milch" } });
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "");
+    expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "", { kind: "keep" });
   });
 
   it("never overwrites an icon the user picked while editing", async () => {
@@ -334,7 +339,7 @@ describe("AddItemSheet", () => {
     fireEvent.change(screen.getByLabelText("Edit item"), { target: { value: "Milch" } });
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Milch", "Banana", "");
+    expect(onAdd).toHaveBeenCalledWith("Milch", "Banana", "", { kind: "keep" });
   });
 
   it("keeps an entry without an icon iconless when only the details change", async () => {
@@ -354,7 +359,7 @@ describe("AddItemSheet", () => {
     fireEvent.change(screen.getByLabelText("Details (optional)"), { target: { value: "2L" } });
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Milch", null, "2L");
+    expect(onAdd).toHaveBeenCalledWith("Milch", null, "2L", { kind: "keep" });
   });
 
   it("shows a loading indicator while the icon suggestion is resolving", async () => {
@@ -393,7 +398,7 @@ describe("AddItemSheet", () => {
 
     await userEvent.click(within(inputAnchor).getByRole("option", { name: "Tomaten" }));
 
-    expect(onAdd).toHaveBeenCalledWith("Tomaten", "IconSalad", "");
+    expect(onAdd).toHaveBeenCalledWith("Tomaten", "IconSalad", "", { kind: "keep" });
     expect(screen.getByRole("dialog", { name: "Add Item" })).toBeTruthy();
     expect((screen.getByLabelText("Add item") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Details (optional)") as HTMLInputElement).value).toBe("");
@@ -511,5 +516,141 @@ describe("AddItemSheet", () => {
         value: originalScrollIntoView
       });
     }
+  });
+
+  describe("image", () => {
+    beforeEach(() => {
+      vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn() }));
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("places the image picker below the details field", () => {
+      render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
+
+      const details = screen.getByLabelText("Details (optional)");
+      const imageLabel = screen.getByText("Image (optional)");
+      expect(details.compareDocumentPosition(imageLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("passes a chosen image as the fourth onAdd argument and resets it after adding", async () => {
+      const onAdd = vi.fn().mockResolvedValue(true);
+      render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
+
+      fireEvent.change(screen.getByTestId("entry-image-gallery-input"), {
+        target: { files: [new File(["x"], "cream.jpg", { type: "image/jpeg" })] }
+      });
+      await screen.findByRole("img", { name: "Image preview" });
+      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
+      await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+
+      await waitFor(() => { expect(onAdd).toHaveBeenCalledTimes(1); });
+      expect(onAdd.mock.calls[0][3]).toEqual({ kind: "set", blob: expect.any(Blob) });
+      await waitFor(() => { expect(screen.queryByRole("img", { name: "Image preview" })).toBeNull(); });
+    });
+
+    it("keeps the chosen image when adding fails", async () => {
+      const onAdd = vi.fn().mockResolvedValue(false);
+      render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
+
+      fireEvent.change(screen.getByTestId("entry-image-gallery-input"), {
+        target: { files: [new File(["x"], "cream.jpg", { type: "image/jpeg" })] }
+      });
+      await screen.findByRole("img", { name: "Image preview" });
+      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
+      await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+
+      await waitFor(() => { expect(onAdd).toHaveBeenCalledTimes(1); });
+      expect(screen.getByRole("img", { name: "Image preview" })).toBeTruthy();
+    });
+
+    it("reports the removal of an existing image in edit mode", async () => {
+      const { useEntryImage } = await import("../../hooks/useEntryImage");
+      vi.mocked(useEntryImage).mockReturnValue({ url: "blob:existing", status: "ready" });
+      const onAdd = vi.fn().mockResolvedValue(true);
+      render(
+        <AddItemSheet
+          initialImage={{ listId: "list-1", entryId: "entry-1", version: "v1" }}
+          initialText="Cream"
+          listId="list-1"
+          mode="edit"
+          open
+          onAdd={onAdd}
+          onClose={vi.fn()}
+        />
+      );
+
+      expect(screen.getByRole("img", { name: "Image preview" }).getAttribute("src")).toBe("blob:existing");
+      await userEvent.click(screen.getByRole("button", { name: "Remove image" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
+
+      await waitFor(() => { expect(onAdd).toHaveBeenCalledWith("Cream", null, "", { kind: "remove" }); });
+      vi.mocked(useEntryImage).mockReturnValue({ url: null, status: "idle" });
+    });
+  });
+
+  describe("image while busy", () => {
+    beforeEach(() => {
+      vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn() }));
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("does not submit while a photo is still being prepared", async () => {
+      const { compressImage } = await import("../../utils/imageCompression");
+      let finish!: (blob: Blob) => void;
+      vi.mocked(compressImage).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      const onAdd = vi.fn().mockResolvedValue(true);
+      render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
+
+      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
+      fireEvent.change(screen.getByTestId("entry-image-gallery-input"), {
+        target: { files: [new File(["x"], "cream.jpg", { type: "image/jpeg" })] }
+      });
+
+      const submit = screen.getByRole("button", { name: "Add Item" }) as HTMLButtonElement;
+      await waitFor(() => { expect(submit.disabled).toBe(true); });
+      fireEvent.keyDown(screen.getByLabelText("Add item"), { key: "Enter" });
+      expect(onAdd).not.toHaveBeenCalled();
+
+      await act(async () => { finish(new Blob(["small"], { type: "image/webp" })); });
+      await waitFor(() => { expect(submit.disabled).toBe(false); });
+      await userEvent.click(submit);
+      await waitFor(() => { expect(onAdd).toHaveBeenCalledWith("Cream", null, "", { kind: "set", blob: expect.any(Blob) }); });
+    });
+
+    it("does not take a photo while the entry is being saved", async () => {
+      let resolveAdd!: (value: boolean) => void;
+      const onAdd = vi.fn(() => new Promise<boolean>((resolve) => { resolveAdd = resolve; }));
+      render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
+
+      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
+      await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+
+      expect((screen.getByTestId("entry-image-gallery-input") as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByRole("button", { name: "Gallery" }) as HTMLButtonElement).disabled).toBe(true);
+      await act(async () => { resolveAdd(true); });
+      await waitFor(() => { expect((screen.getByRole("button", { name: "Gallery" }) as HTMLButtonElement).disabled).toBe(false); });
+    });
+
+    it("keeps a picked photo out of an autocomplete quick add", async () => {
+      const onAdd = vi.fn().mockResolvedValue(true);
+      const { container } = render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
+      fireEvent.change(screen.getByTestId("entry-image-gallery-input"), {
+        target: { files: [new File(["x"], "cream.jpg", { type: "image/jpeg" })] }
+      });
+      await screen.findByRole("img", { name: "Image preview" });
+
+      await userEvent.type(screen.getByLabelText("Add item"), "Tom");
+      const suggestion = await within(container).findByRole("option", { name: /Tomaten$/ });
+      await userEvent.click(suggestion);
+
+      await waitFor(() => { expect(onAdd).toHaveBeenCalledWith("Tomaten", "IconSalad", "", { kind: "keep" }); });
+      expect(screen.getByRole("img", { name: "Image preview" })).toBeTruthy();
+    });
   });
 });

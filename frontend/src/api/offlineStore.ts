@@ -139,6 +139,46 @@ export async function writeCachedResource(key: string, value: unknown): Promise<
   });
 }
 
+/** Removes one cached resource of the signed-in user. */
+export async function deleteCachedResource(key: string): Promise<void> {
+  const storageKey = scopedKey(key);
+
+  if (!supportsIndexedDb()) {
+    memoryCache.delete(storageKey);
+    return;
+  }
+
+  await createTransactionPromise(CACHE_STORE, "readwrite", (store, resolve, reject) => {
+    requestToPromise(store.delete(storageKey))
+      .then(() => resolve())
+      .catch(reject);
+  });
+}
+
+/** Lists the keys of the signed-in user's cached resources that start with `prefix` (without the user scope). */
+export async function listCachedResourceKeys(prefix: string): Promise<string[]> {
+  const scope = scopedKey("");
+  const scopedPrefix = scopedKey(prefix);
+  const unscope = (keys: string[]) =>
+    keys.filter((key) => key.startsWith(scopedPrefix)).map((key) => key.slice(scope.length));
+
+  if (!supportsIndexedDb()) {
+    return unscope([...memoryCache.keys()]);
+  }
+
+  const database = await openDatabase();
+
+  if (!database) {
+    return [];
+  }
+
+  const transaction = database.transaction(CACHE_STORE, "readonly");
+  const store = transaction.objectStore(CACHE_STORE);
+  const keys = await requestToPromise(store.getAllKeys());
+
+  return unscope(keys.filter((key): key is string => typeof key === "string"));
+}
+
 /** Removes every cached resource of every user. Queued mutations are kept. */
 export async function clearCachedResources(): Promise<void> {
   memoryCache.clear();

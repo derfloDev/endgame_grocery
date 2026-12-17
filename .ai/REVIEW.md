@@ -71,3 +71,78 @@ Reviewed: 2026-12-17
 #### Verdict
 `PASS_WITH_NOTES`
 
+
+## Task: T-002
+
+### Review Round 1
+
+Status: **changes_requested**
+
+Reviewed: 2026-12-17
+
+#### Findings
+1. **major — required fix** — `frontend/src/components/AddItemSheet/AddItemSheet.tsx` (submit), `components/EntryImagePicker/EntryImagePicker.tsx` (`handleImage`): submitting is possible while a photo is still being compressed. The entry is saved without the photo, and when compression finishes the photo lands on the reset add sheet, so the next item gets it. The reverse also happens: a photo picked while `onAdd` is still uploading is wiped by the reset after it resolves. Fix: the sheet must not submit while the picker is busy, and the picker must not accept a photo while the sheet is submitting.
+2. **major — required fix** — `frontend/src/api/entryImages.ts` (upload and download): both use the default 10 s request deadline, which also covers the body transfer. A 1 MiB upload on a weak in-store uplink, or many full-size thumbnail downloads at once, time out and report `network-error`, which can flip the app into its offline state. Fix: a longer deadline for photo transfers, and a cap on concurrent downloads.
+3. **minor — required fix** — `AddItemSheet.tsx` (autocomplete quick add): tapping a suggestion sends the picked photo along, so it ends up on whichever chip was tapped. Pass `keep` there.
+4. **minor — required fix** — `ImageViewerSheet` / `ListDetailPage.tsx`: if another member removes the photo while the viewer is open, the spinner never stops. Close the viewer when the entry has no photo any more.
+5. **minor** — `ImageViewerSheet.tsx`: after "Check off" the tile unmounts and focus falls back to `body`. Not required.
+6. **minor — required fix** — `EntryImagePicker.tsx`: the remove button only exists while the preview has loaded, so a stored photo that fails to load cannot be removed.
+7. **minor — required fix** — `useListEntries.ts`: every photo failure shows the generic "The image could not be saved."; the specific `errors.entry_image.*` and `request.too_large` texts are never shown. Carry the API code through.
+8. **minor — required fix** — `entryImages.ts`: a slow download of an old version can overwrite a newer cached version, and tile, viewer and recently used chip download the same photo separately. Fix: never cache over a newer version; share in-flight downloads.
+9. **minor — required fix** — `useListEntries.ts` (`editEntry`): a photo change on an entry whose create is still queued (`temp-` id) sends the photo to the temporary id and gets `404`. Report the photo as not saved instead.
+10. **nit** — `entryImages.ts`: the `304` branch is defensive only (no `If-None-Match` is sent; the browser cache revalidates by itself). Not required.
+11. **nit** — `useIsOffline.ts`: an edge-gate state counts as offline, so the picker shows the offline hint behind a gate. Fix with the rework.
+12. **nit** — `EntryImagePicker.tsx`: hard-coded label id (use `useId`); the preview URL was created in `useMemo` (already moved to an effect during review).
+
+#### Verification
+##### Steps
+- Compared the diff with `.ai/PLAN.md` (T-002 acceptance criteria); an independent read-only review covered correctness, offline, accessibility, security, tests and docs. It ran 292 targeted unit tests (pass) and confirmed that no existing assertion was weakened.
+- Exploratory check with Playwright on a Pixel 7 viewport against the dev servers and a real database:
+  - an EXIF-rotated JPEG (orientation 6, GPS tag) is stored as an upright WebP without an EXIF or GPS segment;
+  - after going offline, a seen thumbnail loads from IndexedDB, and in the edit sheet Camera and Remove are disabled with the offline hint;
+  - screenshots of the add sheet, tile, viewer and recently used chip match the app's design.
+##### Findings
+- Findings 1–4 and 6–9 need a change; 5, 10 and 12 (the label id) are optional.
+##### Risks
+- Real Android camera capture and clipboard reading cannot be tested here.
+
+#### Open Questions
+- None.
+
+#### Verdict
+`FAIL` (two major and six minor required fixes)
+
+### Review Round 2
+
+Status: **ready_to_commit**
+
+Reviewed: 2026-12-17
+
+#### Findings
+- Findings 1–4, 6–9 (required) are fixed, each with a test that failed before the fix:
+  - 1: `AddItemSheet` disables submit while `EntryImagePicker` reports `onBusyChange(true)`, guards `handleSubmit` against re-entry, and passes `disabled` to the picker while `onAdd` runs (buttons, inputs and the document paste listener are locked).
+  - 2: `IMAGE_TRANSFER_TIMEOUT_MS` (60 s) for PUT, DELETE and GET; a 15 s transfer succeeds under fake timers. Downloads are capped at `MAX_CONCURRENT_IMAGE_DOWNLOADS` (4) with a slot hand-off queue and shared per key and version.
+  - 3: quick add sends `{ kind: "keep" }`; the picked photo stays in the sheet.
+  - 4: `viewingEntry` requires `image_updated_at`; the viewer id is cleared once the entry or photo is gone, so a later photo does not reopen it.
+  - 6: a stored photo with load status `error` shows "The image could not be loaded." with Remove.
+  - 7: an `EntryImageSaveError` whose cause is an `ApiError` with a code is a `request` error with that code (DE/EN texts exist for `entry_image.*` and `request.too_large`).
+  - 8: the cache write re-reads and skips when the cached version is newer.
+  - 9: `saveEntryImage` reports `EntryImageSaveError` for `temp-` ids without a request.
+- Optional 11 and 12 are fixed as well (`getReachability() === "offline"`; `useId`).
+- Open notes, not required: 5 (focus after check off falls back to `body`), 10 (defensive 304 branch).
+- No existing assertion was weakened; the new tests only add cases. `docs/DEVELOPMENT.md` describes the timeout, the download cap and sharing, the specific error texts, the quick-add behaviour, the broken-photo Remove and the self-closing viewer.
+
+#### Verification
+##### Steps
+- npm run lint PASS (existing `AuthContext.tsx` warning), typecheck PASS, build PASS, npm test PASS (1089 frontend + 453 backend).
+- E2E `entry-images.spec.js` with `lists.spec.js` PASS (6) against the dev servers and a real database; git diff --check PASS.
+##### Findings
+- None new.
+##### Risks
+- Real Android camera capture and clipboard reading still cannot be tested here.
+
+#### Open Questions
+- None.
+
+#### Verdict
+`PASS_WITH_NOTES` (notes 5 and 10)

@@ -165,4 +165,29 @@ describe("recentlyUsedState", () => {
       { text: "Tomatoes", icon: "IconSalad", useCount: 7 }
     ]);
   });
+
+  it("remembers the image of a completed entry so re-adding can copy it", () => {
+    const nextItems = upsertRecentlyUsedItems([], { id: "entry-1", text: "Cream", icon: null, image_updated_at: "v1" });
+
+    expect(nextItems[0]).toEqual({ text: "Cream", icon: null, useCount: 1, imageEntryId: "entry-1", imageUpdatedAt: "v1" });
+  });
+
+  it("drops an older image when the completed entry has none", () => {
+    const nextItems = upsertRecentlyUsedItems(
+      [{ text: "Cream", icon: null, useCount: 1, imageEntryId: "old", imageUpdatedAt: "v0" }],
+      { id: "entry-2", text: "Cream", icon: null, image_updated_at: null }
+    );
+
+    expect(nextItems[0]).toEqual({ text: "Cream", icon: null, useCount: 2 });
+  });
+
+  it("shows the image of a just completed entry", () => {
+    const { visibleRecentlyUsed } = getRecentlyUsedDisplayState(
+      [],
+      [{ id: "entry-1", text: "Cream", icon: null, status: "done", is_changed: true, image_updated_at: "v1" }],
+      []
+    );
+
+    expect(visibleRecentlyUsed[0]).toEqual({ text: "Cream", icon: null, imageEntryId: "entry-1", imageUpdatedAt: "v1" });
+  });
 });

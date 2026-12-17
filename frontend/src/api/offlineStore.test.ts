@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAuthSessionForTests, setAuthSession } from "./authSession";
 import {
   clearCachedResources,
+  deleteCachedResource,
+  listCachedResourceKeys,
   completeOfflineMutation,
   enqueueOfflineMutation,
   listOfflineMutations,
@@ -137,5 +139,48 @@ describe("per-user read cache", () => {
     await clearCachedResources();
 
     expect((await listOfflineMutations()).map((entry) => entry.id)).toEqual(["keep"]);
+  });
+});
+
+describe("cached resource keys", () => {
+  beforeEach(async () => {
+    vi.stubGlobal("indexedDB", undefined);
+    setAuthSession("jwt-1", "user-1");
+    await resetOfflineStateForTests();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetAuthSessionForTests();
+  });
+
+  it("lists the signed-in user's keys with a prefix, without the user scope", async () => {
+    await writeCachedResource("entryImage:list-1:a", { version: "1" });
+    await writeCachedResource("entryImage:list-1:b", { version: "2" });
+    await writeCachedResource("entryImage:list-2:c", { version: "3" });
+    await writeCachedResource("entries:list-1", { entries: [] });
+    setAuthSession("jwt-2", "user-2");
+    await writeCachedResource("entryImage:list-1:theirs", { version: "4" });
+    setAuthSession("jwt-1", "user-1");
+
+    expect((await listCachedResourceKeys("entryImage:list-1:")).sort()).toEqual(["entryImage:list-1:a", "entryImage:list-1:b"]);
+  });
+
+  it("deletes one cached resource of the signed-in user only", async () => {
+    await writeCachedResource("entryImage:list-1:a", { version: "1" });
+    setAuthSession("jwt-2", "user-2");
+    await writeCachedResource("entryImage:list-1:a", { version: "2" });
+    setAuthSession("jwt-1", "user-1");
+
+    await deleteCachedResource("entryImage:list-1:a");
+
+    expect(await readCachedResource("entryImage:list-1:a")).toBeNull();
+    setAuthSession("jwt-2", "user-2");
+    expect(await readCachedResource("entryImage:list-1:a")).toEqual({ version: "2" });
+  });
+
+  it("clearCachedResources also removes cached images", async () => {
+    await writeCachedResource("entryImage:list-1:a", { version: "1" });
+    await clearCachedResources();
+    expect(await listCachedResourceKeys("entryImage:")).toEqual([]);
   });
 });

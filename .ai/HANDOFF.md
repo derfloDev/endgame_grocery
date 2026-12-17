@@ -98,3 +98,68 @@ Each entry uses this exact structure. Omit fields marked as role-specific when t
 | Next Role | none |
 
 ---
+
+### T-002 — implement — 2026-12-17T15:58:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | next_task: entry photos in the web app. Client-side compression (`utils/imageCompression.ts`), image API with offline cache, pruning and no queueing (`api/entryImages.ts`, `requestWith` core in `api/request.ts`), `useEntryImage`/`useIsOffline` hooks, tile thumbnail button, full-screen `ImageViewerSheet`, `EntryImagePicker` in the add/edit sheet (camera, gallery, paste), upload/remove in `useListEntries`, photo copy from recently used, EN/DE strings, E2E `entry-images.spec.js`. Deviations from the plan: a failed photo save is a typed `EntryImageSaveError` shown through a new `image` kind of `ListDetailError` (a client-only `errors.*` key is not allowed by `api/errors.test.ts`); the recently used section keeps its `onAdd` signature and the page looks the source entry up by text. |
+| Files Changed | frontend/src/{types.ts, api/request.ts, api/entries.ts, api/history.ts, api/offlineStore.ts, api/entryImages.ts, utils/imageCompression.ts, hooks/useEntryImage.ts, hooks/useIsOffline.ts, components/EntryTile/*, components/EntryImagePicker/*, components/ImageViewerSheet/*, components/AddItemSheet/*, components/RecentlyUsedSection/*, pages/recentlyUsedState.ts, pages/ListDetailPage/*, locales/*/translation.json} plus tests; e2e/entry-images.spec.js, e2e/fixtures/cream.jpg; README.md, docs/DEVELOPMENT.md; .ai/TASKS.md, .ai/HANDOFF.md |
+| Validation | Tests-first (new suites failed first); npm run lint PASS (existing AuthContext.tsx warning), npm run typecheck PASS, npm run build PASS, npm test PASS (1073 frontend + 453 backend), `npm run e2e -- e2e/entry-images.spec.js --trace off` PASS (×3), full normal E2E suite PASS (19 tests), git diff --check PASS. Playwright ran with the preinstalled Chromium through a scratch config (the pinned version's browser is not installed here). |
+| Commit | `feat(entries): add a photo to an item from the camera, gallery or clipboard and view it full screen` |
+| Next Role | review |
+
+---
+
+### T-002 — review — 2026-12-17T16:20:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | next_task review round 1: submit during compression and the 10 s deadline on photo transfers are major; quick add with a photo, viewer after a remote removal, remove after a failed load, generic photo error, stale cache writes and photos on queued entries are minor required fixes. |
+| Files Changed | .ai/REVIEW.md, .ai/TASKS.md, .ai/HANDOFF.md |
+| Verdict | FAIL |
+| Blocking Findings | 1, 2 (major); 3, 4, 6, 7, 8, 9 (minor, required) |
+| Next Role | implement |
+
+---
+
+### T-002 — implement — 2026-12-17T17:05:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | rework_task: addressed every required finding of review round 1. (1) the picker reports `onBusyChange`; the sheet cannot be submitted while a photo is compressed and locks the picker (`disabled`) while saving, with a re-entrancy guard. (2) photo PUT/DELETE/GET use `IMAGE_TRANSFER_TIMEOUT_MS` (60 s); downloads share one request per key and version and run at most `MAX_CONCURRENT_IMAGE_DOWNLOADS` (4) at once. (3) autocomplete quick add sends `{ kind: "keep" }` and leaves the picked photo in the sheet. (4) the viewer closes, and forgets its entry, when the entry or its photo disappears. (6) a stored photo that fails to load shows a placeholder with Remove. (7) `EntryImageSaveError` with an `ApiError` cause that has a code becomes a `request` error with that code. (8) a download never caches over a newer version. (9) photo changes on a `temp-` entry report `EntryImageSaveError` without a request. Optional: (11) `useIsOffline` uses `getReachability() === "offline"`, (12) the picker label id comes from `useId`. Not changed: (5) focus after check off, (10) defensive 304 branch. |
+| Files Changed | frontend/src/{api/entryImages.ts, hooks/useIsOffline.ts, components/EntryImagePicker/*, components/AddItemSheet/AddItemSheet.tsx, pages/ListDetailPage/{ListDetailPage.tsx, listDetailErrors.ts, useListEntries.ts}} plus tests; docs/DEVELOPMENT.md; .ai/TASKS.md, .ai/HANDOFF.md |
+| Validation | Tests-first: 16 new tests failed before the fixes; npm run lint PASS (existing AuthContext.tsx warning), typecheck PASS, build PASS, npm test PASS (1089 frontend + 453 backend), E2E entry-images.spec.js + lists.spec.js PASS (6), git diff --check PASS. |
+| Commit | `feat(entries): add a photo to an item from the camera, gallery or clipboard and view it full screen` |
+| Next Role | review |
+
+---
+
+### T-002 — review — 2026-12-17T17:20:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | next_task review round 2: all required findings of round 1 fixed with tests; optional 11 and 12 fixed too; notes 5 and 10 remain open by choice. |
+| Files Changed | .ai/REVIEW.md, .ai/TASKS.md, .ai/HANDOFF.md |
+| Verdict | PASS_WITH_NOTES |
+| Blocking Findings | none |
+| Next Role | implement (commit_task) |
+
+---
+
+### T-002 — implement — 2026-12-17T17:22:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | commit_task: review PASS_WITH_NOTES with no open required fixes; marked T-002 done and created the task commit with the next_task handoff message. |
+| Files Changed | .ai/TASKS.md, .ai/HANDOFF.md |
+| Validation | Review round 2 PASS_WITH_NOTES; lint, typecheck, build, npm test (1089 frontend + 453 backend), E2E entry-images + lists and diff check passed. |
+| Commit | `feat(entries): add a photo to an item from the camera, gallery or clipboard and view it full screen` |
+| Next Role | none |
+
+---

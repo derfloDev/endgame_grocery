@@ -4,6 +4,10 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RecentlyUsedSection from "./RecentlyUsedSection";
+import { useEntryImage } from "../../hooks/useEntryImage";
+
+vi.mock("../../hooks/useEntryImage", () => ({ useEntryImage: vi.fn(() => ({ url: null, status: "idle" })) }));
+const useEntryImageMock = vi.mocked(useEntryImage);
 
 describe("RecentlyUsedSection", () => {
   afterEach(() => {
@@ -82,5 +86,34 @@ describe("RecentlyUsedSection", () => {
     expect(cssSource).toMatch(
       /\.recently-used-change-badge\s*\{[^}]*top:\s*0;[^}]*right:\s*0;[^}]*border-radius:\s*0 calc\(var\(--radius-md\) - 1px\) 0 0;/s
     );
+  });
+
+  it("shows the thumbnail of an item with an image instead of its icon", () => {
+    useEntryImageMock.mockReturnValue({ url: "blob:thumb", status: "ready" });
+    render(
+      <RecentlyUsedSection
+        items={[{ text: "Cream", icon: "IconMilk", imageEntryId: "done-1", imageUpdatedAt: "v1" }]}
+        listId="list-1"
+        onAdd={vi.fn()}
+      />
+    );
+
+    const chip = screen.getByRole("button", { name: "Cream" });
+    expect(chip.querySelector("img")?.getAttribute("src")).toBe("blob:thumb");
+    expect(chip.querySelector("[data-icon-name]")).toBeNull();
+    expect(useEntryImageMock).toHaveBeenCalledWith("list-1", "done-1", "v1");
+  });
+
+  it("keeps the icon while the thumbnail loads", () => {
+    useEntryImageMock.mockReturnValue({ url: null, status: "loading" });
+    render(
+      <RecentlyUsedSection
+        items={[{ text: "Cream", icon: "IconMilk", imageEntryId: "done-1", imageUpdatedAt: "v1" }]}
+        listId="list-1"
+        onAdd={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: "Cream" }).querySelector("[data-icon-name]")).toBeTruthy();
   });
 });

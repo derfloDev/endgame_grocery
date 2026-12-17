@@ -5,6 +5,7 @@ interface UseEntryTilesOptions {
   entries: Entry[];
   onEdit: (entry: Entry) => void;
   onToggle: (entry: Entry) => void;
+  onViewImage?: (entry: Entry) => void;
   searchQuery: string;
 }
 
@@ -13,18 +14,20 @@ interface UseEntryTilesOptions {
  *
  * - The open and visible entries are memoised, and the search term is deferred, so typing stays
  *   responsive and the grid is only recomputed when entries or the (deferred) term change.
- * - `handleEdit` / `handleToggle` take an entry id and read the current entries from a ref, which
+ * - `handleEdit` / `handleToggle` / `handleViewImage` take an entry id and read the current entries from a ref, which
  *   lets one stable function serve every memoised tile.
  */
-export function useEntryTiles({ entries, onEdit, onToggle, searchQuery }: UseEntryTilesOptions) {
+export function useEntryTiles({ entries, onEdit, onToggle, onViewImage, searchQuery }: UseEntryTilesOptions) {
   const entriesRef = useRef(entries);
   const onEditRef = useRef(onEdit);
   const onToggleRef = useRef(onToggle);
+  const onViewImageRef = useRef(onViewImage);
 
   useEffect(() => {
     entriesRef.current = entries;
     onEditRef.current = onEdit;
     onToggleRef.current = onToggle;
+    onViewImageRef.current = onViewImage;
   });
 
   const handleEdit = useCallback((entryId: string) => {
@@ -39,6 +42,14 @@ export function useEntryTiles({ entries, onEdit, onToggle, searchQuery }: UseEnt
 
     if (entry) {
       onToggleRef.current(entry);
+    }
+  }, []);
+
+  const handleViewImage = useCallback((entryId: string) => {
+    const entry = entriesRef.current.find((candidate) => candidate.id === entryId);
+
+    if (entry) {
+      onViewImageRef.current?.(entry);
     }
   }, []);
 
@@ -57,5 +68,5 @@ export function useEntryTiles({ entries, onEdit, onToggle, searchQuery }: UseEnt
     [normalizedSearchQuery, openEntries]
   );
 
-  return { handleEdit, handleToggle, normalizedSearchQuery, openEntries, visibleEntries };
+  return { handleEdit, handleToggle, handleViewImage, normalizedSearchQuery, openEntries, visibleEntries };
 }

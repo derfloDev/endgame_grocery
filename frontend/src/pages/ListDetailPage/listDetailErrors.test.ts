@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
 import { AuthExpiredError } from "../../api/client";
 import { ApiError } from "../../api/errors";
+import { EntryImageSaveError } from "../../api/entryImages";
 import {
   ACCESS_ERROR_KEY,
+  IMAGE_SAVE_ERROR_KEY,
   SESSION_EXPIRED_CODE,
   createAccessError,
   getListDetailErrorText,
@@ -64,5 +66,22 @@ describe("isSessionExpiredError", () => {
     expect(isSessionExpiredError(null)).toBe(false);
     expect(isSessionExpiredError({ kind: "request", message: "x" })).toBe(false);
     expect(isSessionExpiredError(createAccessError())).toBe(false);
+  });
+});
+
+describe("image save errors", () => {
+  it("are shown with their own translated text", () => {
+    const error = toListDetailError(new EntryImageSaveError(new Error("Failed to fetch")));
+
+    expect(error).toEqual({ kind: "image", message: IMAGE_SAVE_ERROR_KEY });
+    expect(getListDetailErrorText(error, ((key: string) => `translated(${key})`) as unknown as TFunction)).toBe(
+      `translated(${IMAGE_SAVE_ERROR_KEY})`
+    );
+  });
+
+  it("keep the API code of the failed photo request, so its own text is shown", () => {
+    const error = toListDetailError(new EntryImageSaveError(new ApiError("Only JPEG or WebP images can be saved.", 415, "entry_image.unsupported_type")));
+
+    expect(error).toEqual({ kind: "request", code: "entry_image.unsupported_type", message: "Only JPEG or WebP images can be saved." });
   });
 });
