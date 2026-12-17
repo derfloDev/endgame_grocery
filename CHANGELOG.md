@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.13.1](https://github.com/derfloDev/endgame_grocery/compare/v1.13.0...v1.13.1) (2026-12-17)
+
+
+### Features
+
+* **items:** compact add-item sheet with a full-height icon picker on phones ([31ed77d](https://github.com/derfloDev/endgame_grocery/commit/31ed77d5802663cc8721fb2a866151f83521ee10))
+* **items:** compact add-item sheet with a full-height icon picker on phones ([77c23d5](https://github.com/derfloDev/endgame_grocery/commit/77c23d56a0117a5983d9e4c303e52c484deacfb4))
+
+
+### Bug Fixes
+
+* **sheets:** the phone's Back button closes an open sheet instead of leaving the list ([c585d89](https://github.com/derfloDev/endgame_grocery/commit/c585d898c084bd48983a3ac165415a6459ff633e))
+
+
+### Miscellaneous Chores
+
+* **ai:** close cycle ([fb0a99c](https://github.com/derfloDev/endgame_grocery/commit/fb0a99c17b74967bc41a6129baf4455075f50f1e))
+
 ## [1.13.0](https://github.com/derfloDev/endgame_grocery/compare/v1.12.0...v1.13.0) (2026-12-17)
 
 
