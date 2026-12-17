@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
+import { ChevronLeft, LayoutGrid } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { formatIconName, ICON_REGISTRY, ICON_REGISTRY_KEYS, resolveIconName } from "../../data/iconRegistry";
 import { useAutocomplete } from "../../hooks/useAutocomplete";
+import { useCloseOnBack } from "../../hooks/useCloseOnBack";
 import { useIconSuggestion } from "../../hooks/useIconSuggestion";
 import { primeIconWorker } from "../../workers/iconWorkerClient";
 import AutocompleteSuggestions from "../AutocompleteSuggestions/AutocompleteSuggestions";
@@ -64,6 +66,9 @@ export default function AddItemSheet({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const inputAnchorRef = useRef<HTMLDivElement | null>(null);
   const iconSearchRef = useRef<HTMLInputElement | null>(null);
+  const backRef = useRef<HTMLButtonElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const wasIconBrowserOpenRef = useRef(false);
   // Set once the user picks an icon themselves; an automatic suggestion must never replace it.
   const manualIconRef = useRef(false);
   const { iconName, topMatches, loading } = useIconSuggestion(text);
@@ -79,10 +84,12 @@ export default function AddItemSheet({
   const detailsInputId = isEditMode ? "edit-item-sheet-details" : "add-item-sheet-details";
   const iconSearchInputId = isEditMode ? "edit-item-icon-browser-search" : "add-item-icon-browser-search";
   const iconBrowserId = isEditMode ? "edit-item-icon-browser" : "add-item-icon-browser";
-  const sheetTitle = isEditMode ? t("item.editTitle") : t("item.addTitle");
+  const trimmedText = text.trim();
+  // The icon browser is a second view of the sheet: its own title, the item as subtitle, and Back.
+  const sheetTitle = showIconBrowser ? t("item.chooseIconTitle") : isEditMode ? t("item.editTitle") : t("item.addTitle");
+  const sheetSubtitle = showIconBrowser && trimmedText ? t("item.chooseIconFor", { name: trimmedText }) : undefined;
   const inputLabel = isEditMode ? t("item.editLabel") : t("item.addLabel");
-  const submitLabel = isEditMode ? t("item.saveItem") : t("item.addTitle");
-  const iconBrowserToggleLabel = showIconBrowser ? t("item.showLess") : t("item.showMore");
+  const submitLabel = isEditMode ? t("item.saveItem") : t("item.addSubmit");
   const getClassName = (...classNames: Array<string | false | undefined>) => classNames.filter(Boolean).join(" ");
 
   useEffect(() => {
@@ -146,17 +153,33 @@ export default function AddItemSheet({
 
   useEffect(() => {
     if (!showIconBrowser) {
+      // Back from the icon view: focus returns to the button that opened it.
+      if (wasIconBrowserOpenRef.current) {
+        wasIconBrowserOpenRef.current = false;
+        toggleRef.current?.focus();
+      }
       return;
     }
 
+    wasIconBrowserOpenRef.current = true;
+    // On touch screens the keyboard would cover the grid, so focus Back instead of the search.
+    const isTouch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     const timeoutId = window.setTimeout(() => {
-      iconSearchRef.current?.focus();
+      (isTouch ? backRef.current : iconSearchRef.current)?.focus();
     }, 0);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
   }, [showIconBrowser]);
+
+  function closeIconBrowser(): void {
+    setShowIconBrowser(false);
+    setIconBrowserSearchText("");
+  }
+
+  // Back in the icon view returns to the entry, like the Back button in the sheet header.
+  useCloseOnBack(open && showIconBrowser, closeIconBrowser);
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>): void {
     const value = event.target.value;
@@ -244,176 +267,166 @@ export default function AddItemSheet({
     }
   }
 
+  const suggestedIcons =
+    suggestedIconNames.length > 0 ? (
+      <div className={styles["add-item-icon-picker"]} role="group" aria-label={t("item.suggestedIcons")}>
+        {suggestedIconNames.map((suggestedIconName) => {
+          const SuggestedIcon = ICON_REGISTRY[suggestedIconName];
+
+          return (
+            <button
+              key={suggestedIconName}
+              aria-label={t("item.chooseSpecificIcon", { name: formatIconName(suggestedIconName) })}
+              className={getClassName(
+                styles["add-item-icon-picker-btn"],
+                selectedIconName === suggestedIconName && styles["add-item-icon-picker-btn--selected"]
+              )}
+              type="button"
+              onClick={() => chooseIcon(suggestedIconName)}
+            >
+              <SuggestedIcon aria-hidden="true" size={20} stroke={1.6} />
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
+
+  const backButton = showIconBrowser ? (
+    <button ref={backRef} aria-label={t("item.backToItem")} className={styles["add-item-back-btn"]} type="button" onClick={closeIconBrowser}>
+      <ChevronLeft aria-hidden="true" size={20} />
+    </button>
+  ) : undefined;
+
   return (
-    <BottomSheet browserOpen={showIconBrowser} open={open} title={sheetTitle} onClose={onClose}>
+    <BottomSheet browserOpen={showIconBrowser} leading={backButton} open={open} subtitle={sheetSubtitle} title={sheetTitle} onClose={onClose}>
       <form
         className={getClassName(styles["add-item-form"], showIconBrowser && styles["add-item-form--browser-open"])}
         onSubmit={handleSubmit}
       >
-        <div className="eg-field">
-          <label htmlFor={textInputId}>{inputLabel}</label>
-          <div className="eg-input-wrap">
-            <div className="eg-input-anchor" ref={inputAnchorRef}>
-              <input
-                id={textInputId}
-                autoComplete="off"
-                autoFocus={!showIconBrowser}
-                className="eg-input"
-                enterKeyHint="done"
-                placeholder={t("item.addPlaceholder")}
-                value={text}
-                onFocus={handleInputFocus}
-                onKeyDown={handleInputKeyDown}
-                onChange={handleInputChange}
-              />
-              {showSuggestions && !isEditMode ? (
-                <AutocompleteSuggestions suggestions={suggestions} onSelect={handleQuickAdd} />
+        {/* Hidden, not unmounted, while the icon view is shown, so a picked photo stays. */}
+        <div className={styles["add-item-fields"]} hidden={showIconBrowser}>
+          <div className="eg-field">
+            <label htmlFor={textInputId}>{inputLabel}</label>
+            <div className="eg-input-wrap">
+              <div className="eg-input-anchor" ref={inputAnchorRef}>
+                <input
+                  id={textInputId}
+                  autoComplete="off"
+                  autoFocus
+                  className="eg-input"
+                  enterKeyHint="done"
+                  placeholder={t("item.addPlaceholder")}
+                  value={text}
+                  onFocus={handleInputFocus}
+                  onKeyDown={handleInputKeyDown}
+                  onChange={handleInputChange}
+                />
+                {showSuggestions && !isEditMode ? (
+                  <AutocompleteSuggestions suggestions={suggestions} onSelect={handleQuickAdd} />
+                ) : null}
+              </div>
+              {loading ? (
+                <div aria-live="polite" className={getClassName(styles["add-item-preview"], styles["add-item-preview-loading"])}>
+                  <span aria-label={t("item.loadingIcon")} className={styles["add-item-preview-spinner"]} />
+                </div>
+              ) : PreviewIcon ? (
+                <div aria-live="polite" className={styles["add-item-preview"]} data-testid="add-item-icon-preview">
+                  <PreviewIcon aria-hidden="true" className={styles["add-item-preview-svg"]} size={28} stroke={1.6} />
+                </div>
               ) : null}
             </div>
-            {loading ? (
-              <div
-                aria-live="polite"
-                className={getClassName(styles["add-item-preview"], styles["add-item-preview-loading"])}
-              >
-                <span aria-label={t("item.loadingIcon")} className={styles["add-item-preview-spinner"]} />
-              </div>
-            ) : PreviewIcon ? (
-              <div aria-live="polite" className={styles["add-item-preview"]} data-testid="add-item-icon-preview">
-                <PreviewIcon aria-hidden="true" className={styles["add-item-preview-svg"]} size={28} stroke={1.6} />
-              </div>
-            ) : null}
           </div>
-        </div>
 
-        <div className="eg-field">
-          <label htmlFor={detailsInputId}>{t("item.detailsLabel")}</label>
-          <input
-            id={detailsInputId}
-            className="eg-input"
-            placeholder={t("item.detailsPlaceholder")}
-            value={details}
-            onChange={(event) => setDetails(event.target.value)}
+          <div className={styles["add-item-icon-row"]}>
+            {suggestedIcons}
+            <button
+              ref={toggleRef}
+              aria-controls={iconBrowserId}
+              aria-expanded={showIconBrowser}
+              className={styles["add-item-more-btn"]}
+              type="button"
+              onClick={() => setShowIconBrowser(true)}
+            >
+              <LayoutGrid aria-hidden="true" size={16} />
+              <span>{t("item.allIcons")}</span>
+            </button>
+          </div>
+
+          <div className="eg-field">
+            <label htmlFor={detailsInputId}>{t("item.detailsLabel")}</label>
+            <input
+              id={detailsInputId}
+              className="eg-input"
+              placeholder={t("item.detailsPlaceholder")}
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+            />
+          </div>
+
+          <EntryImagePicker
+            disabled={isSubmitting}
+            existing={isEditMode ? initialImage : null}
+            value={imageChange}
+            onBusyChange={setIsImageBusy}
+            onChange={setImageChange}
           />
         </div>
 
-        <EntryImagePicker
-          disabled={isSubmitting}
-          existing={isEditMode ? initialImage : null}
-          value={imageChange}
-          onBusyChange={setIsImageBusy}
-          onChange={setImageChange}
-        />
+        <div
+          className={styles["add-item-icon-browser"]}
+          data-testid="add-item-icon-browser"
+          hidden={!showIconBrowser}
+          id={iconBrowserId}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              closeIconBrowser();
+            }
+          }}
+        >
+          <label className="visually-hidden" htmlFor={iconSearchInputId}>
+            {t("item.searchIcons")}
+          </label>
+          <input
+            ref={iconSearchRef}
+            id={iconSearchInputId}
+            className="eg-input"
+            placeholder={t("item.searchIcons")}
+            value={iconBrowserSearchText}
+            onChange={(event) => setIconBrowserSearchText(event.target.value)}
+          />
 
-        {suggestedIconNames.length > 0 ? (
-          <div className={styles["add-item-icon-picker"]} role="group" aria-label={t("item.suggestedIcons")}>
-            {suggestedIconNames.map((suggestedIconName) => {
-              const SuggestedIcon = ICON_REGISTRY[suggestedIconName];
+          <div className={styles["add-item-icon-browser-grid"]} data-testid="add-item-icon-browser-grid">
+            {visibleIconNames.map((browserIconName) => {
+              const BrowserIcon = ICON_REGISTRY[browserIconName];
 
               return (
                 <button
-                  key={suggestedIconName}
-                  aria-label={t("item.chooseSpecificIcon", { name: formatIconName(suggestedIconName) })}
+                  key={browserIconName}
+                  aria-label={t("item.browseSpecificIcon", { name: formatIconName(browserIconName) })}
                   className={getClassName(
-                    styles["add-item-icon-picker-btn"],
-                    selectedIconName === suggestedIconName && styles["add-item-icon-picker-btn--selected"]
+                    styles["add-item-icon-browser-btn"],
+                    selectedIconName === browserIconName && styles["add-item-icon-browser-btn--selected"]
                   )}
                   type="button"
-                  onClick={() => chooseIcon(suggestedIconName)}
+                  onClick={() => {
+                    chooseIcon(browserIconName);
+                    closeIconBrowser();
+                  }}
                 >
-                  <SuggestedIcon aria-hidden="true" size={20} stroke={1.6} />
+                  <BrowserIcon aria-hidden="true" size={22} stroke={1.6} />
+                  <span className={styles["icon-picker-btn-label"]}>{formatIconName(browserIconName)}</span>
                 </button>
               );
             })}
           </div>
-        ) : null}
-
-        <div
-          className={getClassName(
-            styles["add-item-disclosure"],
-            showIconBrowser && styles["add-item-disclosure--open"],
-            showIconBrowser && styles["add-item-disclosure--browser-open"]
-          )}
-        >
-          <button
-            aria-controls={iconBrowserId}
-            aria-expanded={showIconBrowser}
-            className={styles["add-item-more-btn"]}
-            type="button"
-            onClick={() => setShowIconBrowser((currentValue) => !currentValue)}
-          >
-            {iconBrowserToggleLabel}
-          </button>
-
-          <div
-            aria-hidden={!showIconBrowser}
-            className={getClassName(
-              styles["add-item-icon-browser"],
-              showIconBrowser && styles["add-item-icon-browser--open"],
-              showIconBrowser && styles["add-item-icon-browser--browser-open"]
-            )}
-            data-testid="add-item-icon-browser"
-            id={iconBrowserId}
-            inert={!showIconBrowser || undefined}
-          >
-            <div
-              className={getClassName(
-                styles["add-item-icon-browser-inner"],
-                showIconBrowser && styles["add-item-icon-browser-inner--browser-open"]
-              )}
-              data-testid="add-item-icon-browser-inner"
-            >
-              <label className="visually-hidden" htmlFor={iconSearchInputId}>
-                {t("item.searchIcons")}
-              </label>
-              <input
-                ref={iconSearchRef}
-                id={iconSearchInputId}
-                className="eg-input"
-                placeholder={t("item.searchIcons")}
-                value={iconBrowserSearchText}
-                onChange={(event) => setIconBrowserSearchText(event.target.value)}
-              />
-
-              <div
-                className={getClassName(
-                  styles["add-item-icon-browser-grid"],
-                  showIconBrowser && styles["add-item-icon-browser-grid--browser-open"]
-                )}
-                data-testid="add-item-icon-browser-grid"
-              >
-                {visibleIconNames.map((browserIconName) => {
-                  const BrowserIcon = ICON_REGISTRY[browserIconName];
-
-                  return (
-                    <button
-                      key={browserIconName}
-                      aria-label={t("item.browseSpecificIcon", { name: formatIconName(browserIconName) })}
-                      className={getClassName(
-                        styles["add-item-icon-browser-btn"],
-                        selectedIconName === browserIconName && styles["add-item-icon-browser-btn--selected"]
-                      )}
-                      type="button"
-                      onClick={() => {
-                        chooseIcon(browserIconName);
-                        setShowIconBrowser(false);
-                        setIconBrowserSearchText("");
-                      }}
-                    >
-                      <BrowserIcon aria-hidden="true" size={22} stroke={1.6} />
-                      <span className={styles["icon-picker-btn-label"]}>{formatIconName(browserIconName)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
         </div>
 
-        <div className={`sheet-actions ${styles["add-item-actions"]}`}>
+        <div className="sheet-actions" hidden={showIconBrowser}>
           <button className="eg-btn-ghost" type="button" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="eg-btn-primary" disabled={!text.trim() || isImageBusy || isSubmitting} type="submit">
+          <button className="eg-btn-primary" disabled={!trimmedText || isImageBusy || isSubmitting} type="submit">
             {submitLabel}
           </button>
         </div>

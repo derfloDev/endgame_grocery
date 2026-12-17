@@ -246,3 +246,12 @@ Each entry uses this exact structure. Omit fields marked as role-specific when t
 | Version | v1.13.0 |
 
 ---
+
+### Cycle closed — v1.13.1 — 2026-12-17T19:55:38Z
+
+| Field | Value |
+|-------|-------|
+| Summary | Add-item sheet reworked for phones: compact photo row without Paste, suggested icons and "All icons" in one row, full-height icon picker view; cycle closed |
+| Version | v1.13.1 |
+
+---

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Camera, ClipboardPaste, Image as ImageIcon, X } from "lucide-react";
+import { Camera, Image as ImageIcon, X } from "lucide-react";
 import { useEntryImage } from "../../hooks/useEntryImage";
 import { useIsOffline } from "../../hooks/useIsOffline";
 import { compressImage, ImageDecodeError, ImageTooLargeError } from "../../utils/imageCompression";
@@ -30,11 +30,7 @@ interface EntryImagePickerProps {
   onBusyChange?: (busy: boolean) => void;
 }
 
-type PickerError = "" | "item.imageDecodeError" | "item.imageTooLarge" | "item.imageClipboardEmpty" | "item.imageClipboardDenied";
-
-function hasClipboardRead(): boolean {
-  return typeof navigator !== "undefined" && typeof navigator.clipboard?.read === "function";
-}
+type PickerError = "" | "item.imageDecodeError" | "item.imageTooLarge";
 
 /** The first image file of a paste, if any. */
 function getPastedImage(data: DataTransfer | null): File | null {
@@ -71,10 +67,11 @@ function useObjectUrl(blob: Blob | null): string | null {
 }
 
 /**
- * Photo of an entry in the add/edit sheet: camera, gallery and clipboard. The picked photo is
+ * Photo of an entry in the add/edit sheet: one compact row with the label and the camera and
+ * gallery buttons; a picked photo shows as a thumbnail in front of them. The picked photo is
  * compressed right away (see `compressImage`), so the sheet only ever holds what will be uploaded.
- * An image pasted anywhere on the page while the sheet is open is taken as well. Offline, the
- * controls are disabled, because photos are never queued.
+ * An image pasted anywhere on the page while the sheet is open (Ctrl+V) is taken as well; there is
+ * no paste button. Offline, the controls are disabled, because photos are never queued.
  */
 export default function EntryImagePicker({ existing, value, onChange, disabled = false, onBusyChange }: EntryImagePickerProps): ReactElement {
   const { t } = useTranslation();
@@ -88,7 +85,6 @@ export default function EntryImagePicker({ existing, value, onChange, disabled =
   const newBlob = value.kind === "set" ? value.blob : null;
   const newImageUrl = useObjectUrl(newBlob);
   const isDisabled = disabled || isOffline || isProcessing;
-  const canPaste = hasClipboardRead();
   const previewUrl = value.kind === "set" ? newImageUrl : value.kind === "keep" ? existingImage.url : null;
   // A stored photo that cannot be loaded must still be removable.
   const isExistingBroken = value.kind === "keep" && Boolean(existing) && existingImage.status === "error";
@@ -147,71 +143,55 @@ export default function EntryImagePicker({ existing, value, onChange, disabled =
     if (file) void handleImage(file);
   }
 
-  async function handleClipboardPaste(): Promise<void> {
-    setError("");
-
-    try {
-      const items = await navigator.clipboard.read();
-
-      for (const item of items) {
-        const type = item.types.find((candidate) => candidate.startsWith("image/"));
-
-        if (type) {
-          await handleImage(await item.getType(type));
-          return;
-        }
-      }
-
-      setError("item.imageClipboardEmpty");
-    } catch {
-      setError("item.imageClipboardDenied");
-    }
-  }
-
   function handleRemove(): void {
     setError("");
     onChange(existing ? { kind: "remove" } : { kind: "keep" });
   }
 
+  const hasPreview = Boolean(previewUrl) || isExistingBroken;
+  const actions = (
+    <div className={styles["entry-image-actions"]}>
+      <button className={styles["entry-image-action"]} disabled={isDisabled} type="button" onClick={() => cameraInputRef.current?.click()}>
+        <Camera aria-hidden="true" size={16} />
+        <span>{t("item.imageCamera")}</span>
+      </button>
+      <button className={styles["entry-image-action"]} disabled={isDisabled} type="button" onClick={() => galleryInputRef.current?.click()}>
+        <ImageIcon aria-hidden="true" size={16} />
+        <span>{t("item.imageGallery")}</span>
+      </button>
+    </div>
+  );
+
   return (
     <div className={`eg-field ${styles["entry-image-picker"]}`} role="group" aria-labelledby={labelId}>
-      <span className={styles["entry-image-label"]} id={labelId}>{t("item.imageLabel")}</span>
+      <div className={styles["entry-image-header"]}>
+        <span className={styles["entry-image-label"]} id={labelId}>{t("item.imageLabel")}</span>
+        {hasPreview ? null : actions}
+      </div>
 
-      {previewUrl || isExistingBroken ? (
-        <div className={styles["entry-image-preview"]}>
-          {previewUrl ? (
-            <img alt={t("item.imagePreview")} className={styles["entry-image-preview-img"]} src={previewUrl} />
-          ) : (
-            <p className={styles["entry-image-broken"]}>{t("viewer.loadError")}</p>
-          )}
-          <button
-            aria-label={t("item.imageRemove")}
-            className={styles["entry-image-remove"]}
-            disabled={isDisabled}
-            type="button"
-            onClick={handleRemove}
-          >
-            <X aria-hidden="true" size={18} />
-          </button>
+      {hasPreview ? (
+        <div className={styles["entry-image-preview-row"]} data-testid="entry-image-preview-row">
+          <div className={styles["entry-image-preview"]}>
+            <div className={styles["entry-image-preview-frame"]}>
+              {previewUrl ? (
+                <img alt={t("item.imagePreview")} className={styles["entry-image-preview-img"]} src={previewUrl} />
+              ) : (
+                <p className={styles["entry-image-broken"]}>{t("viewer.loadError")}</p>
+              )}
+            </div>
+            <button
+              aria-label={t("item.imageRemove")}
+              className={styles["entry-image-remove"]}
+              disabled={isDisabled}
+              type="button"
+              onClick={handleRemove}
+            >
+              <X aria-hidden="true" size={12} strokeWidth={2.4} />
+            </button>
+          </div>
+          {actions}
         </div>
       ) : null}
-
-      <div className={styles["entry-image-actions"]}>
-        <button className={styles["entry-image-action"]} disabled={isDisabled} type="button" onClick={() => cameraInputRef.current?.click()}>
-          <Camera aria-hidden="true" size={18} />
-          <span>{t("item.imageCamera")}</span>
-        </button>
-        <button className={styles["entry-image-action"]} disabled={isDisabled} type="button" onClick={() => galleryInputRef.current?.click()}>
-          <ImageIcon aria-hidden="true" size={18} />
-          <span>{t("item.imageGallery")}</span>
-        </button>
-        {canPaste ? (
-          <button className={styles["entry-image-action"]} disabled={isDisabled} type="button" onClick={() => void handleClipboardPaste()}>
-            <ClipboardPaste aria-hidden="true" size={18} />
-            <span>{t("item.imagePaste")}</span>
-          </button>
-        ) : null}
-      </div>
 
       <input
         ref={cameraInputRef}
@@ -237,7 +217,7 @@ export default function EntryImagePicker({ existing, value, onChange, disabled =
 
       {isProcessing ? <p aria-live="polite" className={styles["entry-image-hint"]}>{t("item.imageProcessing")}</p> : null}
       {error ? <p className={styles["entry-image-error"]} role="alert">{t(error)}</p> : null}
-      <p className={styles["entry-image-hint"]}>{isOffline ? t("item.imageOffline") : t("item.imageHint")}</p>
+      {isOffline ? <p className={styles["entry-image-hint"]}>{t("item.imageOffline")}</p> : null}
     </div>
   );
 }

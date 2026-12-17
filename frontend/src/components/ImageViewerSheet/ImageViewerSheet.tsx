@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Pencil, RotateCcw, X } from "lucide-react";
+import { useCloseOnBack } from "../../hooks/useCloseOnBack";
 import { useEntryImage } from "../../hooks/useEntryImage";
 import type { Entry } from "../../types";
 import styles from "./ImageViewerSheet.module.css";
@@ -18,8 +19,8 @@ interface ImageViewerSheetProps {
 
 /**
  * The photo of an entry in full screen, for comparing products in the shop. A modal dialog: the
- * focus starts on the close button and stays inside, Escape closes it. Checking the entry off
- * closes the viewer as well.
+ * focus starts on the close button and stays inside, Escape and the phone's Back button close it.
+ * Checking the entry off closes the viewer as well.
  */
 export default function ImageViewerSheet({ entry, listId, open, onClose, onEdit, onToggle }: ImageViewerSheetProps): ReactElement | null {
   const { t } = useTranslation();
@@ -28,6 +29,7 @@ export default function ImageViewerSheet({ entry, listId, open, onClose, onEdit,
   const isOpen = open && Boolean(entry);
   const image = useEntryImage(listId, entry?.id ?? "", isOpen ? entry?.image_updated_at : null);
   const onCloseRef = useRef(onClose);
+  useCloseOnBack(isOpen, onClose);
 
   useEffect(() => {
     onCloseRef.current = onClose;

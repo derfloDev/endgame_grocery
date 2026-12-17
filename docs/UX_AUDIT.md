@@ -30,6 +30,7 @@ sheets, image viewer, List options, Share list and Rename sheets, `/share` page.
 | 14 | Chips, ghost buttons, section labels | `--neon-violet` text on `--bg-raised` was 4.4:1, just below AA. | WCAG 1.4.3 | 2 | New `--text-accent` token (#B57BFA, ≥ 5.4:1 including the tinted chip background) for violet text; `--neon-violet` stays for borders and glows. (Was R4.) |
 | 15 | Sheets | Cancel and the primary action had different widths. | Fitts's law, Jakob's law | 1 | `.sheet-actions`: two equal columns, Cancel left, primary right where the thumb rests (New list, Rename, Add/Edit item, confirmation sheet). (Was R5.) |
 | 16 | Login | "Forgot password?" sat in the same row as the Log in button. | Fitts's law, Jakob's law | 1 | Link right-aligned under the password field; full-width Log in button; "Create account" centred below. (Was R6.) |
+| 17 | Add/edit item sheet (mobile) | The photo buttons took three large rows, the Paste button was redundant, and "Show more" expanded the icon browser below the fold, where its grid could not be seen or used (a CSS specificity clash kept it from filling the sheet). | H8, Fitts's law, H3 | 3 | Label and camera/gallery in one compact row; no Paste button or hint; suggested icons and "All icons" in one row under the name; the icon browser is a full-height second view with Back. |
 
 ## Open recommendations (not changed)
 

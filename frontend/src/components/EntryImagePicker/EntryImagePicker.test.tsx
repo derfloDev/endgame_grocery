@@ -51,7 +51,7 @@ describe("EntryImagePicker", () => {
     vi.unstubAllGlobals();
   });
 
-  it("offers camera and gallery inputs for images and the hint", () => {
+  it("offers camera and gallery inputs for images without a hint text", () => {
     render(<Harness onChangeSpy={vi.fn()} />);
 
     expect(screen.getByText("Image (optional)")).toBeTruthy();
@@ -61,7 +61,7 @@ describe("EntryImagePicker", () => {
     expect(camera.getAttribute("capture")).toBe("environment");
     expect(gallery.getAttribute("accept")).toBe("image/*");
     expect(gallery.hasAttribute("capture")).toBe(false);
-    expect(screen.getByText("Shrunk before upload; location data is removed.")).toBeTruthy();
+    expect(screen.queryByText(/location data/)).toBeNull();
   });
 
   it("compresses a chosen file, reports it and shows the preview", async () => {
@@ -126,35 +126,31 @@ describe("EntryImagePicker", () => {
     expect(compressImageMock).not.toHaveBeenCalled();
   });
 
-  it("reads an image from the clipboard with the paste button", async () => {
-    const image = new Blob(["x"], { type: "image/png" });
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      clipboard: { read: vi.fn(async () => [{ types: ["text/plain", "image/png"], getType: vi.fn(async () => image) }]) }
-    });
-    const onChange = vi.fn();
-    render(<Harness onChangeSpy={onChange} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Paste" }));
-
-    await waitFor(() => { expect(onChange).toHaveBeenCalledWith({ kind: "set", blob: compressed }); });
-    expect(compressImageMock).toHaveBeenCalledWith(image);
-  });
-
-  it("says so when the clipboard holds no image", async () => {
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { read: vi.fn(async () => [{ types: ["text/plain"], getType: vi.fn() }]) } });
+  it("offers only camera and gallery, without a paste button, even where the clipboard API exists", () => {
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { read: vi.fn() } });
     render(<Harness onChangeSpy={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Paste" }));
-
-    expect(await screen.findByText("The clipboard does not contain an image.")).toBeTruthy();
-  });
-
-  it("hides the paste button without the clipboard API", () => {
-    vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
-    render(<Harness onChangeSpy={vi.fn()} />);
-
+    expect(screen.getByRole("button", { name: "Camera" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gallery" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Paste" })).toBeNull();
+  });
+
+  it("puts the label and both photo buttons in one compact row", () => {
+    render(<Harness onChangeSpy={vi.fn()} />);
+
+    const row = screen.getByText("Image (optional)").parentElement;
+    expect(row?.contains(screen.getByRole("button", { name: "Camera" }))).toBe(true);
+    expect(row?.contains(screen.getByRole("button", { name: "Gallery" }))).toBe(true);
+  });
+
+  it("shows a picked photo as a thumbnail next to the camera and gallery buttons", async () => {
+    render(<Harness onChangeSpy={vi.fn()} />);
+    fireEvent.change(screen.getByTestId("entry-image-gallery-input"), { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } });
+
+    const preview = await screen.findByRole("img", { name: "Image preview" });
+    const row = preview.closest("[data-testid='entry-image-preview-row']");
+    expect(row?.contains(screen.getByRole("button", { name: "Camera" }))).toBe(true);
+    expect(row?.contains(screen.getByRole("button", { name: "Remove image" }))).toBe(true);
   });
 
   it("shows compression errors inline", async () => {
@@ -171,13 +167,11 @@ describe("EntryImagePicker", () => {
 
   it("is disabled offline and says why", () => {
     useIsOfflineMock.mockReturnValue(true);
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { read: vi.fn() } });
     render(<Harness onChangeSpy={vi.fn()} />);
 
     expect(screen.getByText("Images can be added when you are online.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Camera" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Gallery" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Paste" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("entry-image-gallery-input") as HTMLInputElement).disabled).toBe(true);
   });
 

@@ -93,8 +93,8 @@ test("owner shares, member accepts and receives live entries, then loses access 
     await ownerPage.getByRole("button", { name: "Close sheet" }).click({ position: { x: 10, y: 10 } });
     await ownerPage.getByRole("button", { name: "Add", exact: true }).click();
     const addSheet = ownerPage.getByRole("dialog", { name: "Add Item", exact: true });
-    await addSheet.getByRole("textbox", { name: "Add item", exact: true }).fill("Shared milk");
-    await addSheet.getByRole("button", { name: "Add Item", exact: true }).click();
+    await addSheet.getByRole("textbox", { name: "Item", exact: true }).fill("Shared milk");
+    await addSheet.getByRole("button", { name: "Add to list", exact: true }).click();
     await expect(ownerPage.getByText("Shared milk", { exact: true })).toBeVisible();
     await expect(memberPage.getByText("Shared milk", { exact: true })).toBeVisible();
     expect(memberNavigations).toEqual([]);

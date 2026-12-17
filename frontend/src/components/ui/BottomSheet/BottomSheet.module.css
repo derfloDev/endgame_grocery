@@ -35,7 +35,9 @@
   z-index: 301;
 }
 
+/* A sheet's second view (e.g. the icon browser) takes the full height, so its grid has room. */
 .bottom-sheet--browser-open {
+  height: min(92dvh, 44rem);
   max-height: min(92dvh, 44rem);
   display: flex;
   flex-direction: column;
@@ -61,6 +63,31 @@
   font-family: "Orbitron", sans-serif;
   font-size: 16px;
   font-weight: 600;
+}
+
+.bottom-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: 16px;
+}
+
+.bottom-sheet-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bottom-sheet-header .bottom-sheet-title {
+  margin-bottom: 0;
+}
+
+.bottom-sheet-subtitle {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @keyframes bottom-sheet-slide-up {
