@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.13.0](https://github.com/derfloDev/endgame_grocery/compare/v1.12.0...v1.13.0) (2026-12-17)
+
+
+### Features
+
+* **lists:** move notifications and list deletion into the list options ([f0b33fa](https://github.com/derfloDev/endgame_grocery/commit/f0b33fa9ec94ed8fe0b00f7581895c1c7f03fe78))
+* **ui:** clearer list cards, list options and confirmations from a UX review of every screen ([73889b2](https://github.com/derfloDev/endgame_grocery/commit/73889b2864721d5af95c3120a8648292f279940e))
+* **ui:** confirm destructive actions in a styled sheet and show the offline banner without queued changes ([2576534](https://github.com/derfloDev/endgame_grocery/commit/2576534672bde7934986892f4554d9b5a1266ed2))
+* **ui:** show open items and sharing on list cards and fix accessibility issues across all screens ([a23caf2](https://github.com/derfloDev/endgame_grocery/commit/a23caf2e6a7e893de1163d0ad6eaabbb36b325fa))
+
+
+### Bug Fixes
+
+* **docker:** publish release images reliably instead of hanging in the emulated arm64 build ([aea3efa](https://github.com/derfloDev/endgame_grocery/commit/aea3efaea21f17f2f4d178075dc05e53c035fbd2))
+
+
+### Miscellaneous Chores
+
+* **ai:** close cycle ([61fb29e](https://github.com/derfloDev/endgame_grocery/commit/61fb29e0d275bdbe4bdeceee74211f2d9b5bab68))
+
 ## [1.12.0](https://github.com/derfloDev/endgame_grocery/compare/v1.11.1...v1.12.0) (2026-12-17)
 
 
