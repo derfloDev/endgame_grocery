@@ -1574,6 +1574,8 @@ describe("authentication shell", () => {
     const rendered = renderApp(["/lists/list-1"]);
 
     expect(await screen.findByText("Solo groceries")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "List options" }));
+    expect(await screen.findByRole("button", { name: /Rename list/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Enable notifications" })).toBeNull();
 
     rendered.unmount();
@@ -1600,6 +1602,9 @@ describe("authentication shell", () => {
     renderApp(["/lists/list-2"]);
 
     expect(await screen.findByText("BBQ party")).toBeTruthy();
+    // The toggle lives in the list options, not on the page.
+    expect(screen.queryByRole("button", { name: "Enable notifications" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "List options" }));
     expect(await screen.findByRole("button", { name: "Enable notifications" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Enable notifications" }).hasAttribute("disabled")).toBe(true);
 
@@ -1624,6 +1629,8 @@ describe("authentication shell", () => {
     routes.on("POST", "/api/push/subscribe", createNoContentResponse);
     vi.mocked(ensureServiceWorker).mockRejectedValue(new Error("workerRegistration"));
     renderApp(["/lists/list-2"]);
+    await screen.findByText("Shared groceries");
+    await userEvent.click(screen.getByRole("button", { name: i18next.t("list.optionsAction") }));
     const action = await screen.findByRole("button", { name: i18next.t("detail.notificationsOn") });
     const feedback = i18next.t("detail.pushErrors.workerRegistration");
     expect(feedback).toContain(language === "en" ? "could not register" : "konnte nicht registriert");

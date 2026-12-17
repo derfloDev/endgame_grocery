@@ -18,6 +18,7 @@ import { useListEvents } from "../../hooks/useListEvents";
 import { useOfflineQueue } from "../../hooks/useOfflineQueue";
 import { usePushNotifications } from "../../hooks/usePushNotifications";
 import { getRecentlyUsedDisplayState } from "../recentlyUsedState";
+import { deleteOwnList } from "../deleteListAction";
 import { leaveSharedList } from "../leaveListAction";
 import styles from "./ListDetailPage.module.css";
 import { getListDetailErrorText, isSessionExpiredError } from "./listDetailErrors";
@@ -164,11 +165,6 @@ export default function ListDetailPage(): ReactElement {
     });
   }
 
-  async function handlePushToggle(): Promise<void> {
-    if (isSubscribed) await unsubscribe();
-    else await subscribe();
-  }
-
   const { handleEdit, handleToggle, handleViewImage, normalizedSearchQuery, openEntries, visibleEntries } = useEntryTiles({
     entries,
     onEdit: setEditingEntry,
@@ -231,22 +227,9 @@ export default function ListDetailPage(): ReactElement {
                 ) : null}
               </div>
             ) : null}
-            {shouldShowPushToggle && isPushSupported ? (
-              <button
-                className="eg-btn-secondary"
-                disabled={!isPushReady || isPushPending}
-                type="button"
-                onClick={() => void handlePushToggle()}
-              >
-                {isPushPending ? t("detail.notificationsPending") : isSubscribed ? t("detail.notificationsOff") : t("detail.notificationsOn")}
-              </button>
-            ) : null}
           </div>
         ) : null}
 
-        {shouldShowPushToggle && pushError ? (
-          <div className="detail-banner eg-error-banner" role="alert">{t(`detail.pushErrors.${pushError}`)}</div>
-        ) : null}
         {error && !shouldSuppressEntryError ? (
           <div className="detail-banner eg-error-banner" role="alert">{getListDetailErrorText(error, t)}</div>
         ) : null}
@@ -359,8 +342,23 @@ export default function ListDetailPage(): ReactElement {
       <DeferredSheet open={showOptions}>
         <ListOptionsSheet
           isOwner={list?.is_owner ?? false}
+          // Notifications only make sense for a list someone else uses, and only where push works.
+          notifications={shouldShowPushToggle && isPushSupported ? {
+            error: pushError ? t(`detail.pushErrors.${pushError}`) : "",
+            isDisabled: !isPushReady || isPushPending,
+            isPending: isPushPending,
+            isSubscribed,
+            onToggle: () => void (isSubscribed ? unsubscribe() : subscribe())
+          } : undefined}
           open={showOptions}
           onClose={() => setShowOptions(false)}
+          onDeleteSelect={() => void deleteOwnList({
+            confirmMessage: t("list.deleteConfirm"),
+            listId,
+            token,
+            onError: reportError,
+            onSuccess: () => navigate("/", { replace: true, state: { notice: t("detail.listDeleted") } })
+          })}
           onLeaveSelect={() => void handleLeave()}
           onRenameSelect={() => setShowRename(true)}
           onShareSelect={() => setShowShare(true)}

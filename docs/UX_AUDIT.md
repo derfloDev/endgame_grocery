@@ -24,13 +24,13 @@ sheets, image viewer, List options, Share list and Rename sheets, `/share` page.
 | 8 | Recently used | The dismiss "×" was a 20 px target in the tile corner. | WCAG 2.5.8, Fitts's law | 2 | 24 px button with a 32 px invisible hit area. |
 | 9 | List detail | "Owner" chip repeated on every own list; member initials had no accessible name. | H8, WCAG 1.1.1 | 1 | Ownership chip only for lists shared with the user; initials expose the member's name. |
 | 10 | Info & Settings | The Buy Me a Coffee badge is a remote image: a broken image offline and a third-party request. | H8, offline consistency | 1 | Local text button with the same link. |
+| 11 | List detail | The notification opt-in was a large button on top of the list, and owners could delete a list only from the overview card menu. | H8, H4 consistency | 2 | Notifications and "Delete list" (owners, last row) moved into List options; the toggle stays in the sheet and shows its errors there. |
 
 ## Open recommendations (not changed)
 
 | # | Screen | Finding | Principle | Sev | Recommendation |
 | --- | --- | --- | --- | --- | --- |
 | R1 | All signed-in pages | With an empty offline queue, losing the connection shows no banner: the user cannot tell that the lists may be stale. This follows the documented reachability design (no probe without queued work). | H1 visibility of system status | 3 | On the browser `offline` event (and on a failed read), run one reachability probe even with an empty queue and show the existing "cached" banner. |
-| R2 | List detail → options | Owners can delete a list only from the overview card menu, not from List options on the detail page. | H4 consistency | 2 | Add "Delete list" (owners) to List options, below the other actions. |
 | R3 | Delete list, leave list, regenerate API key | Native `window.confirm` dialogs: unstyled, not localized by the app, and a modal stop for a recoverable action. | H3 user control, H4 | 2 | Use a styled confirmation sheet, or undo via a toast where the server allows restoring. |
 | R4 | Chips | `--neon-violet` text on `--bg-raised` is 4.4:1, just below AA for small bold text. | WCAG 1.4.3 | 2 | Lighten the violet text token for text (for example #B57BFA) and keep the current one for borders and glows. |
 | R5 | Sheets | Cancel and the primary action have different widths and the primary is not at the right edge where the thumb rests. | Fitts's law, Jakob's law | 1 | Give both buttons equal width (`flex: 1`), primary on the right. |
