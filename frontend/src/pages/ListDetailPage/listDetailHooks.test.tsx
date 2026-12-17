@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchEntries } from "../../api/entries";
+import { createEntry, fetchEntries, updateEntry } from "../../api/entries";
+import { deleteEntryImage, pruneEntryImageCache, uploadEntryImage } from "../../api/entryImages";
 import { deleteFromHistory, fetchRecentlyUsed } from "../../api/history";
 import { fetchList, markListViewed } from "../../api/lists";
 import { writeCachedResource } from "../../api/offlineStore";
@@ -17,6 +18,12 @@ vi.mock("../../api/entries", async (importOriginal) => ({
   createEntry: vi.fn(),
   fetchEntries: vi.fn(),
   updateEntry: vi.fn()
+}));
+vi.mock("../../api/entryImages", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/entryImages")>()),
+  deleteEntryImage: vi.fn(),
+  pruneEntryImageCache: vi.fn(async () => undefined),
+  uploadEntryImage: vi.fn()
 }));
 vi.mock("../../api/history", () => ({ deleteFromHistory: vi.fn(), fetchRecentlyUsed: vi.fn() }));
 vi.mock("../../api/lists", async (importOriginal) => ({
@@ -37,6 +44,11 @@ vi.mock("../../api/sharing", async (importOriginal) => ({
 }));
 
 const fetchEntriesMock = vi.mocked(fetchEntries);
+const createEntryMock = vi.mocked(createEntry);
+const updateEntryMock = vi.mocked(updateEntry);
+const uploadEntryImageMock = vi.mocked(uploadEntryImage);
+const deleteEntryImageMock = vi.mocked(deleteEntryImage);
+const pruneEntryImageCacheMock = vi.mocked(pruneEntryImageCache);
 const fetchRecentlyUsedMock = vi.mocked(fetchRecentlyUsed);
 const deleteFromHistoryMock = vi.mocked(deleteFromHistory);
 const fetchListMock = vi.mocked(fetchList);
@@ -275,5 +287,177 @@ describe("useActiveList", () => {
     expect(active.isCurrent("list-2")).toBe(true);
     view.unmount();
     expect(active.isMounted()).toBe(false);
+  });
+});
+
+describe("entry images", () => {
+  const blob = new Blob(["img"], { type: "image/webp" });
+  const serverEntry: Entry = { id: "entry-1", text: "Cream", icon: null, details: null, status: "open", image_updated_at: null };
+
+  function setupEntries(reportError = vi.fn()) {
+    const active = renderHook(() => useActiveList("list-1")).result.current;
+    const recent = renderHook(() => useRecentlyUsed({ active, getEntries: () => [], listId: "list-1", token: "t" }));
+    const view = renderHook(() =>
+      useListEntries({ active, clearError: vi.fn(), history: recent.result.current.commands, listId: "list-1", reportError, token: "t" })
+    );
+    return { view, reportError };
+  }
+
+  it("uploads the image once the server created the entry and shows the returned entry", async () => {
+    createEntryMock.mockResolvedValue({ entry: serverEntry });
+    uploadEntryImageMock.mockResolvedValue({ entry: { ...serverEntry, image_updated_at: "v1" } });
+    const { view } = setupEntries();
+
+    let accepted = false;
+    await act(async () => { accepted = await view.result.current.addEntry("Cream", null, "", { kind: "set", blob }); });
+
+    expect(accepted).toBe(true);
+    expect(uploadEntryImageMock).toHaveBeenCalledWith("list-1", "entry-1", blob, "t");
+    expect(view.result.current.entries).toEqual([{ ...serverEntry, image_updated_at: "v1" }]);
+  });
+
+  it("keeps the entry and reports an image error when the upload fails", async () => {
+    createEntryMock.mockResolvedValue({ entry: serverEntry });
+    uploadEntryImageMock.mockRejectedValue(new Error("Failed to fetch"));
+    const { view, reportError } = setupEntries();
+
+    let accepted = false;
+    await act(async () => { accepted = await view.result.current.addEntry("Cream", null, "", { kind: "set", blob }); });
+
+    expect(accepted).toBe(true);
+    expect(view.result.current.entries).toEqual([serverEntry]);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ name: "EntryImageSaveError" }));
+  });
+
+  it("does not try to upload when the create was queued offline", async () => {
+    createEntryMock.mockResolvedValue({ queued: true });
+    const { view, reportError } = setupEntries();
+
+    await act(async () => { await view.result.current.addEntry("Cream", null, "", { kind: "set", blob }); });
+
+    expect(uploadEntryImageMock).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ name: "EntryImageSaveError" }));
+  });
+
+  it("sends the source entry of a re-added image with the create", async () => {
+    createEntryMock.mockResolvedValue({ entry: { ...serverEntry, image_updated_at: "v2" } });
+    const { view } = setupEntries();
+
+    await act(async () => { await view.result.current.addEntry("Cream", null, "", { kind: "keep" }, "done-entry"); });
+
+    expect(createEntryMock).toHaveBeenCalledWith(
+      "list-1",
+      "t",
+      { text: "Cream", icon: null, details: "", imageFromEntryId: "done-entry" },
+      expect.objectContaining({ tempId: expect.any(String) })
+    );
+    expect(uploadEntryImageMock).not.toHaveBeenCalled();
+  });
+
+  it("skips the PATCH when only the image changed", async () => {
+    fetchEntriesMock.mockResolvedValue({ entries: [serverEntry] });
+    uploadEntryImageMock.mockResolvedValue({ entry: { ...serverEntry, image_updated_at: "v1" } });
+    const { view } = setupEntries();
+    await act(async () => { await view.result.current.loadEntries(); });
+
+    let saved = false;
+    await act(async () => { saved = await view.result.current.editEntry("entry-1", "Cream", null, "", { kind: "set", blob }); });
+
+    expect(saved).toBe(true);
+    expect(updateEntryMock).not.toHaveBeenCalled();
+    expect(uploadEntryImageMock).toHaveBeenCalledWith("list-1", "entry-1", blob, "t");
+    expect(view.result.current.entries[0].image_updated_at).toBe("v1");
+  });
+
+  it("patches changed text and removes the image", async () => {
+    fetchEntriesMock.mockResolvedValue({ entries: [{ ...serverEntry, image_updated_at: "v1" }] });
+    updateEntryMock.mockResolvedValue({ entry: { ...serverEntry, text: "Face cream", image_updated_at: "v1" } });
+    deleteEntryImageMock.mockResolvedValue({ entry: { ...serverEntry, text: "Face cream", image_updated_at: null } });
+    const { view } = setupEntries();
+    await act(async () => { await view.result.current.loadEntries(); });
+
+    await act(async () => { await view.result.current.editEntry("entry-1", "Face cream", null, "", { kind: "remove" }); });
+
+    expect(updateEntryMock).toHaveBeenCalledWith("list-1", "entry-1", "t", { text: "Face cream", icon: null, details: "" });
+    expect(deleteEntryImageMock).toHaveBeenCalledWith("list-1", "entry-1", "t");
+    expect(view.result.current.entries[0]).toMatchObject({ text: "Face cream", image_updated_at: null });
+  });
+
+  it("does nothing on the server when nothing changed", async () => {
+    fetchEntriesMock.mockResolvedValue({ entries: [serverEntry] });
+    const { view } = setupEntries();
+    await act(async () => { await view.result.current.loadEntries(); });
+
+    let saved = false;
+    await act(async () => { saved = await view.result.current.editEntry("entry-1", "Cream", null, "", { kind: "keep" }); });
+
+    expect(saved).toBe(true);
+    expect(updateEntryMock).not.toHaveBeenCalled();
+    expect(uploadEntryImageMock).not.toHaveBeenCalled();
+  });
+
+  it("fails the edit when the image cannot be saved", async () => {
+    fetchEntriesMock.mockResolvedValue({ entries: [serverEntry] });
+    uploadEntryImageMock.mockRejectedValue(new Error("Failed to fetch"));
+    const { view, reportError } = setupEntries();
+    await act(async () => { await view.result.current.loadEntries(); });
+
+    let saved = true;
+    await act(async () => { saved = await view.result.current.editEntry("entry-1", "Cream", null, "", { kind: "set", blob }); });
+
+    expect(saved).toBe(false);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ name: "EntryImageSaveError" }));
+  });
+
+  it("reports an image error instead of uploading to an entry that only exists locally", async () => {
+    createEntryMock.mockResolvedValue({ queued: true });
+    const { view, reportError } = setupEntries();
+    await act(async () => { await view.result.current.addEntry("Cream", null, ""); });
+    const tempId = view.result.current.entries[0].id;
+    expect(tempId.startsWith("temp-")).toBe(true);
+
+    let saved = true;
+    await act(async () => { saved = await view.result.current.editEntry(tempId, "Cream", null, "", { kind: "set", blob }); });
+
+    expect(saved).toBe(false);
+    expect(uploadEntryImageMock).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ name: "EntryImageSaveError" }));
+  });
+
+  it("re-adds a recently used item with the image of its done entry", async () => {
+    fetchEntriesMock.mockResolvedValue({ entries: [] });
+    fetchRecentlyUsedMock.mockResolvedValue({ history: [{ text: "Cream", imageEntryId: "done-entry", imageUpdatedAt: "v1" }] });
+    createEntryMock.mockResolvedValue({ entry: { ...serverEntry, image_updated_at: "v2" } });
+    const view = renderHook(() => useListDetailData({ listId: "list-1", token: "t", syncVersion: 0 }));
+    await waitFor(() => { expect(view.result.current.recentlyUsed).toHaveLength(1); });
+
+    await act(async () => { await view.result.current.addRecentlyUsedEntry("Cream", null); });
+
+    expect(createEntryMock).toHaveBeenCalledWith(
+      "list-1",
+      "t",
+      expect.objectContaining({ text: "Cream", imageFromEntryId: "done-entry" }),
+      expect.anything()
+    );
+  });
+
+  it("re-adds a just completed entry with its own image", async () => {
+    const doneEntry: Entry = { ...serverEntry, id: "done-local", status: "done", image_updated_at: "v1", is_changed: true };
+    fetchEntriesMock.mockResolvedValue({ entries: [doneEntry] });
+    createEntryMock.mockResolvedValue({ entry: { ...serverEntry, image_updated_at: "v2" } });
+    const view = renderHook(() => useListDetailData({ listId: "list-1", token: "t", syncVersion: 0 }));
+    await waitFor(() => { expect(view.result.current.isLoading).toBe(false); });
+
+    await act(async () => { await view.result.current.addRecentlyUsedEntry("Cream", null); });
+
+    expect(createEntryMock).toHaveBeenCalledWith("list-1", "t", expect.objectContaining({ imageFromEntryId: "done-local" }), expect.anything());
+  });
+
+  it("prunes the image cache of the list after loading its entries", async () => {
+    fetchEntriesMock.mockResolvedValue({ entries: [serverEntry] });
+    const view = renderHook(() => useListDetailData({ listId: "list-1", token: "t", syncVersion: 0 }));
+    await waitFor(() => { expect(view.result.current.isLoading).toBe(false); });
+
+    expect(pruneEntryImageCacheMock).toHaveBeenCalledWith("list-1", [serverEntry]);
   });
 });

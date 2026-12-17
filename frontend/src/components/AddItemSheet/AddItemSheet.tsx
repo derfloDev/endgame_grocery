@@ -7,19 +7,31 @@ import { useAutocomplete } from "../../hooks/useAutocomplete";
 import { useIconSuggestion } from "../../hooks/useIconSuggestion";
 import { primeIconWorker } from "../../workers/iconWorkerClient";
 import AutocompleteSuggestions from "../AutocompleteSuggestions/AutocompleteSuggestions";
+import EntryImagePicker from "../EntryImagePicker/EntryImagePicker";
+import type { EntryImageChange, ExistingEntryImage } from "../EntryImagePicker/EntryImagePicker";
 import BottomSheet from "../ui/BottomSheet/BottomSheet";
 import styles from "./AddItemSheet.module.css";
 
 interface AddItemSheetProps {
   initialDetails?: string;
   initialIconName?: string | null;
+  /** The photo the entry already has (edit mode). */
+  initialImage?: ExistingEntryImage | null;
   initialText?: string;
   listId?: string;
   mode?: "add" | "edit";
   open: boolean;
-  onAdd?: (text: string, iconName: string | null, details: string) => Promise<boolean | void> | boolean | void;
+  /** `image` says what happens to the photo; resolve `false` to keep the sheet's input. */
+  onAdd?: (
+    text: string,
+    iconName: string | null,
+    details: string,
+    image: EntryImageChange
+  ) => Promise<boolean | void> | boolean | void;
   onClose: () => void;
 }
+
+const KEEP_IMAGE: EntryImageChange = { kind: "keep" };
 
 function normalizeSearchTerm(value: string): string {
   return value.trim().toLowerCase();
@@ -28,6 +40,7 @@ function normalizeSearchTerm(value: string): string {
 export default function AddItemSheet({
   initialDetails = "",
   initialIconName = null,
+  initialImage = null,
   initialText = "",
   listId = "",
   mode = "add",
@@ -39,6 +52,12 @@ export default function AddItemSheet({
   const { token } = useAuth();
   const [text, setText] = useState(initialText);
   const [details, setDetails] = useState(initialDetails);
+  const [imageChange, setImageChange] = useState<EntryImageChange>(KEEP_IMAGE);
+  // Saving waits for a photo that is still being compressed, and the photo controls are locked while
+  // the entry is saved, so a photo picked meanwhile is neither lost nor left out.
+  const [isImageBusy, setIsImageBusy] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [selectedIconName, setSelectedIconName] = useState(resolveIconName(initialIconName));
   const [showIconBrowser, setShowIconBrowser] = useState(false);
   const [iconBrowserSearchText, setIconBrowserSearchText] = useState("");
@@ -74,6 +93,7 @@ export default function AddItemSheet({
   useEffect(() => {
     setText(initialText);
     setDetails(initialDetails);
+    setImageChange(KEEP_IMAGE);
     setSelectedIconName(resolveIconName(initialIconName));
     manualIconRef.current = false;
     setShowIconBrowser(false);
@@ -172,7 +192,8 @@ export default function AddItemSheet({
     }
 
     // Keep the add sheet open after a successful chip tap so users can continue adding items.
-    const submitResult = await onAdd?.(trimmed, suggestedIconName, "");
+    // A suggestion is added on its own: a photo picked for the typed item stays in the sheet.
+    const submitResult = await onAdd?.(trimmed, suggestedIconName, "", KEEP_IMAGE);
 
     if (submitResult === false) {
       return;
@@ -191,11 +212,20 @@ export default function AddItemSheet({
 
     const trimmed = text.trim();
 
-    if (!trimmed) {
+    if (!trimmed || isImageBusy || isSubmittingRef.current) {
       return;
     }
 
-    const submitResult = await onAdd?.(trimmed, selectedIconName, details);
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
+    let submitResult: boolean | void | undefined;
+
+    try {
+      submitResult = await onAdd?.(trimmed, selectedIconName, details, imageChange);
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
+    }
 
     if (submitResult === false) {
       return;
@@ -207,6 +237,7 @@ export default function AddItemSheet({
 
     if (!isEditMode) {
       setDetails("");
+      setImageChange(KEEP_IMAGE);
       setText("");
       setSelectedIconName(null);
     }
@@ -263,6 +294,14 @@ export default function AddItemSheet({
             onChange={(event) => setDetails(event.target.value)}
           />
         </div>
+
+        <EntryImagePicker
+          disabled={isSubmitting}
+          existing={isEditMode ? initialImage : null}
+          value={imageChange}
+          onBusyChange={setIsImageBusy}
+          onChange={setImageChange}
+        />
 
         {suggestedIconNames.length > 0 ? (
           <div className={styles["add-item-icon-picker"]} role="group" aria-label={t("item.suggestedIcons")}>
@@ -370,7 +409,7 @@ export default function AddItemSheet({
           <button className="eg-btn-ghost" type="button" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="eg-btn-primary" disabled={!text.trim()} type="submit">
+          <button className="eg-btn-primary" disabled={!text.trim() || isImageBusy || isSubmitting} type="submit">
             {submitLabel}
           </button>
         </div>

@@ -5,6 +5,8 @@ import { clientsClaim } from "workbox-core";
 import { NavigationRoute, registerRoute } from "workbox-routing";
 import { addRoute, createHandlerBoundToURL, precache } from "workbox-precaching";
 import { createNavigationHandler } from "./navigationHandler.js";
+import { createShareTargetHandler } from "./shareTargetHandler.js";
+import { savePendingShare } from "../shareTarget/pendingShareStore.js";
 
 self.skipWaiting();
 clientsClaim();
@@ -18,6 +20,8 @@ registerRoute(new NavigationRoute(createNavigationHandler({
 })));
 // Register after navigations so '/' cannot match the precache directoryIndex first.
 addRoute();
+// Android's share sheet POSTs shared images here (manifest share_target); see shareTargetHandler.js.
+registerRoute(({ url }) => url.pathname === "/share-target", createShareTargetHandler({ savePendingShare }), "POST");
 
 self.addEventListener("push", (event) => {
   if (import.meta.env.DEV) {

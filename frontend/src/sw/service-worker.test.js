@@ -100,3 +100,20 @@ describe("service worker push notifications", () => {
     expect(worker.clients.openWindow).toHaveBeenCalledWith(url);
   });
 });
+
+describe("service worker share target", () => {
+  it("handles shared POSTs to /share-target, and only those, with the share target handler", async () => {
+    const call = registerRoute.mock.calls.find(([, , method]) => method === "POST");
+    expect(call).toBeTruthy();
+    const [match, handler] = call;
+
+    expect(match({ url: new URL("https://grocery.example/share-target") })).toBe(true);
+    expect(match({ url: new URL("https://grocery.example/share") })).toBe(false);
+    expect(match({ url: new URL("https://grocery.example/api/lists") })).toBe(false);
+    expect(typeof handler).toBe("function");
+  });
+
+  it("keeps navigations as the first registered route", () => {
+    expect(registerRoute.mock.calls[0]).toEqual([NavigationRoute.mock.instances[0]]);
+  });
+});

@@ -86,12 +86,20 @@ vi.mock("../api/sharing", async (importOriginal) => ({
 }));
 
 vi.mock("../api/offlineStore", () => ({
+  deleteCachedResource: vi.fn(async () => undefined),
+  listCachedResourceKeys: vi.fn(async () => []),
   listOfflineMutations: vi.fn(async () => []),
+  readCachedResource: vi.fn(async () => null),
   writeCachedResource: vi.fn()
 }));
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({ token: "test-token", user: { id: "user-1" } })
+}));
+
+vi.mock("../hooks/useEntryImage", () => ({
+  useEntryImage: vi.fn((_listId: string, _entryId: string, version?: string | null) =>
+    version ? { url: `blob:${version}`, status: "ready" } : { url: null, status: "idle" })
 }));
 
 vi.mock("../hooks/useListEvents", () => ({
@@ -1589,5 +1597,111 @@ describe("ListDetailPage layout styles", () => {
     expect(hookSource).toContain("export function useListDetailData");
     expect(hookSource).toContain("loadEntries");
     expect(hookSource).toContain("loadMembers");
+  });
+});
+
+describe("ListDetailPage entry images", () => {
+  const imageEntry: TestEntry = {
+    id: "entry-img",
+    text: "Cream",
+    details: "Blue tube",
+    status: "open",
+    icon: null,
+    image_updated_at: "v1",
+    created_at: "2026-04-21T00:00:00Z"
+  };
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("passes the list to the tiles so the thumbnail of an entry with a photo shows", async () => {
+    mockListDetailData({ entries: [imageEntry] });
+
+    renderListDetailPage();
+
+    const thumbnail = await screen.findByRole("button", { name: "View image of Cream" });
+    expect(thumbnail.querySelector("img")?.getAttribute("src")).toBe("blob:v1");
+  });
+
+  it("opens the full screen viewer from the thumbnail and checks the entry off there", async () => {
+    mockListDetailData({ entries: [imageEntry] });
+    updateEntryMock.mockResolvedValue({ entry: { ...imageEntry, status: "done" } });
+
+    renderListDetailPage();
+    await userEvent.click(await screen.findByRole("button", { name: "View image of Cream" }));
+
+    const viewer = await screen.findByRole("dialog", { name: "Cream" });
+    expect(within(viewer).getByRole("img", { name: "Image of Cream" })).toBeTruthy();
+    expect(updateEntryMock).not.toHaveBeenCalled();
+
+    await userEvent.click(within(viewer).getByRole("button", { name: "Check off" }));
+
+    await waitFor(() => { expect(updateEntryMock).toHaveBeenCalledWith("list-1", "entry-img", "test-token", { status: "done" }); });
+    expect(screen.queryByRole("dialog", { name: "Cream" })).toBeNull();
+  });
+
+  it("opens the edit sheet with the current photo from the viewer", async () => {
+    mockListDetailData({ entries: [imageEntry] });
+
+    renderListDetailPage();
+    await userEvent.click(await screen.findByRole("button", { name: "View image of Cream" }));
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Cream" })).getByRole("button", { name: "Edit" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Edit Item" });
+    expect(within(sheet).getByRole("img", { name: "Image preview" }).getAttribute("src")).toBe("blob:v1");
+    expect(screen.queryByRole("dialog", { name: "Cream" })).toBeNull();
+  });
+
+  it("copies the photo when an item with a photo is re-added from recently used", async () => {
+    mockListDetailData({ history: [{ text: "Cream", icon: null, imageEntryId: "done-1", imageUpdatedAt: "v1" }] });
+    createEntryMock.mockReturnValue(new Promise(() => {}));
+
+    renderListDetailPage();
+    const recent = await screen.findByRole("region", { name: "Recently Used" });
+    expect(within(recent).getByRole("button", { name: "Cream" }).querySelector("img")?.getAttribute("src")).toBe("blob:v1");
+    await userEvent.click(within(recent).getByRole("button", { name: "Cream" }));
+
+    await waitFor(() => {
+      expect(createEntryMock).toHaveBeenCalledWith(
+        "list-1",
+        "test-token",
+        { text: "Cream", icon: null, details: "", imageFromEntryId: "done-1" },
+        { tempId: expect.stringMatching(/^temp-entry-/) }
+      );
+    });
+  });
+
+  it("closes the viewer when someone else removes the photo", async () => {
+    mockListDetailData({ entries: [imageEntry] });
+
+    renderListDetailPage();
+    await userEvent.click(await screen.findByRole("button", { name: "View image of Cream" }));
+    await screen.findByRole("dialog", { name: "Cream" });
+
+    act(() => {
+      const calls = useListEventsMock.mock.calls.filter(([eventType]) => eventType === "entry:updated");
+      calls[calls.length - 1]![2]({
+        listId: "list-1",
+        entryId: "entry-img",
+        actorId: "user-2",
+        entry: { ...imageEntry, list_id: "list-1", image_updated_at: null, updated_at: "2026-04-22T00:00:00Z" }
+      });
+    });
+
+    await waitFor(() => { expect(screen.queryByRole("dialog", { name: "Cream" })).toBeNull(); });
+
+    act(() => {
+      const calls = useListEventsMock.mock.calls.filter(([eventType]) => eventType === "entry:updated");
+      calls[calls.length - 1]![2]({
+        listId: "list-1",
+        entryId: "entry-img",
+        actorId: "user-2",
+        entry: { ...imageEntry, list_id: "list-1", image_updated_at: "v2", updated_at: "2026-04-23T00:00:00Z" }
+      });
+    });
+    await screen.findByRole("button", { name: "View image of Cream" });
+    expect(screen.queryByRole("dialog", { name: "Cream" })).toBeNull();
   });
 });

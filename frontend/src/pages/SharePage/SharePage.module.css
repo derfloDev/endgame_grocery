@@ -1,0 +1,125 @@
+.share-content {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0 16px 32px;
+}
+
+.share-preview {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+.share-preview-img {
+  width: 100%;
+  max-width: 320px;
+  max-height: 320px;
+  border: 1px solid rgba(0, 229, 255, 0.24);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  object-fit: contain;
+}
+
+.share-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.share-group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.share-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.share-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.share-entries {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Radio inputs stay in the accessibility tree but are drawn by their label. */
+.share-option input,
+.share-chip input,
+.share-entry input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.share-option,
+.share-chip,
+.share-entry {
+  position: relative;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid rgba(139, 43, 226, 0.25);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
+}
+
+.share-option {
+  justify-content: center;
+  font-weight: 600;
+}
+
+.share-chip {
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.share-option:has(input:checked),
+.share-chip:has(input:checked),
+.share-entry:has(input:checked) {
+  border-color: var(--neon-cyan);
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--neon-cyan);
+}
+
+.share-option:has(input:focus-visible),
+.share-chip:has(input:focus-visible),
+.share-entry:has(input:focus-visible) {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 2px;
+}
+
+.share-option:has(input:disabled) {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.share-entry-text {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.share-details {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.share-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}

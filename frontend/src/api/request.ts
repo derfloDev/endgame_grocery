@@ -9,10 +9,18 @@ export function isNetworkError(error: unknown): boolean {
     (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError"));
 }
 
-/** Bound both headers and body reads, and relay drain cancellation to the actual fetch. */
-export async function requestJson<T = unknown>(
+/** Reads the body of a response within the request deadline. */
+export type ResponseReader<T> = (response: Response, signal: AbortSignal) => Promise<T>;
+
+/**
+ * The shared request core: bounds both headers and body reads, relays drain cancellation to the
+ * actual fetch, detects edge gates and reports the outcome to the connectivity state. `read`
+ * turns the response into data (JSON, a Blob, ...) while the deadline still applies.
+ */
+export async function requestWith<T>(
   url: string,
   init: RequestInit,
+  read: ResponseReader<T>,
   timeoutMs = REQUEST_TIMEOUT_MS,
   parentSignal?: AbortSignal
 ): Promise<{ response: Response; data: T }> {
@@ -28,11 +36,8 @@ export async function requestJson<T = unknown>(
       throw new EdgeGateError(gate);
     }
     reportRequestOutcome("ok");
-    const data = response.status === 204 ? null : await abortable(response.json().catch((error: unknown) => {
-      if (isNetworkError(error)) throw error;
-      return {};
-    }), deadline.signal);
-    return { response, data: data as T };
+    const data = await read(response, deadline.signal);
+    return { response, data };
   } catch (error) {
     if (isNetworkError(error) && !(error instanceof EdgeGateError)) {
       reportRequestOutcome("network-error");
@@ -49,4 +54,24 @@ export async function requestJson<T = unknown>(
     deadline.cancel();
     parentSignal?.removeEventListener("abort", deadline.abort);
   }
+}
+
+/** Reads a JSON body; an empty 204 is `null` and a body that is not JSON is `{}`. */
+export function readJsonBody(response: Response, signal: AbortSignal): Promise<unknown> {
+  if (response.status === 204) return Promise.resolve(null);
+  return abortable(response.json().catch((error: unknown) => {
+    if (isNetworkError(error)) throw error;
+    return {};
+  }), signal);
+}
+
+/** Bound both headers and body reads, and relay drain cancellation to the actual fetch. */
+export async function requestJson<T = unknown>(
+  url: string,
+  init: RequestInit,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  parentSignal?: AbortSignal
+): Promise<{ response: Response; data: T }> {
+  const { response, data } = await requestWith(url, init, readJsonBody, timeoutMs, parentSignal);
+  return { response, data: data as T };
 }

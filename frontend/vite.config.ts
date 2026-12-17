@@ -104,6 +104,14 @@ export default defineConfig({
         background_color: "#f5f0e8",
         display: "standalone",
         start_url: "/",
+        // Android lists the installed app in its share sheet. The service worker answers the POST
+        // (src/sw/shareTargetHandler.js) and opens /share; without it nginx redirects to /share.
+        share_target: {
+          action: "/share-target",
+          method: "POST",
+          enctype: "multipart/form-data",
+          params: { title: "title", text: "text", url: "url", files: [{ name: "image", accept: ["image/*"] }] }
+        },
         icons: [
           {
             src: "/icon-192.png",

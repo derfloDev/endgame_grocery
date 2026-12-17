@@ -18,6 +18,8 @@ const InviteAcceptPage = lazy(() => import("./pages/InviteAcceptPage/InviteAccep
 const LoginPage = lazy(() => import("./pages/LoginPage/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage/RegisterPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage/ResetPasswordPage"));
+// Opened by the Android share sheet (manifest share_target), so it is fetched on demand as well.
+const SharePage = lazy(() => import("./pages/SharePage/SharePage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage/VerifyEmailPage"));
 
 
@@ -39,6 +41,7 @@ export default function App(): ReactElement {
         <Route element={<ProtectedLayout />}>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/lists/:id" element={<ListDetailPage />} />
+          <Route path="/share" element={<SharePage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

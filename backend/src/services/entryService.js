@@ -5,7 +5,12 @@ import { enqueuePushJob } from "../workers/pushWorker.js";
 export const MAX_OPEN_ENTRIES_PER_LIST = 1000;
 export const MAX_DONE_ENTRIES_PER_LIST = 200;
 
-const ENTRY_COLUMNS = "id, list_id, text, status, icon, details, created_at, updated_at, last_updated_by";
+/**
+ * Columns of an entry payload (REST and SSE). `image_updated_at` is null for an entry without an
+ * image and otherwise the version of its image; the image bytes are never part of an entry.
+ */
+export const ENTRY_COLUMNS =
+  "id, list_id, text, status, icon, details, created_at, updated_at, last_updated_by, image_updated_at";
 
 /**
  * Normalises a details/description value: non-strings and blank strings become null.
@@ -30,7 +35,7 @@ export function normalizeDetails(details) {
  * @param {object} data Event payload.
  * @returns {void}
  */
-function broadcast({ pool, sseManager, logger }, listId, eventType, data) {
+export function broadcast({ pool, sseManager, logger }, listId, eventType, data) {
   const onError = (error) => {
     logger.error({ err: error }, "Failed to broadcast SSE event");
   };
@@ -68,6 +73,7 @@ export async function listEntries({ pool, userId, listId }) {
         e.created_at,
         e.updated_at,
         e.last_updated_by,
+        e.image_updated_at,
         (
           lv.last_viewed_at IS NOT NULL
           AND e.updated_at > lv.last_viewed_at
@@ -94,9 +100,12 @@ export async function listEntries({ pool, userId, listId }) {
  * @param {string} input.text Already validated, non-empty text.
  * @param {string | null} [input.icon] Icon.
  * @param {unknown} [input.details] Details; normalised with {@link normalizeDetails}.
+ * @param {string} [input.imageFromEntryId] Entry of the same list whose image is copied to the new
+ *   entry (re-adding from recently used). A source without an image, or one from another list, is
+ *   ignored.
  * @returns {Promise<{ status: "ok", entry: object } | { status: "forbidden" } | { status: "limit_open" }>} Result.
  */
-export async function createEntry(context, { text, icon, details }) {
+export async function createEntry(context, { text, icon, details, imageFromEntryId }) {
   const { pool, userId, listId } = context;
 
   if (!(await ensureListAccess(pool, listId, userId))) {
@@ -121,7 +130,7 @@ export async function createEntry(context, { text, icon, details }) {
       return null;
     }
 
-    return client.query(
+    const inserted = await client.query(
       `
         INSERT INTO entries (list_id, text, status, icon, details, last_updated_by)
         VALUES ($1, $2, 'open', $3, $4, $5)
@@ -129,6 +138,31 @@ export async function createEntry(context, { text, icon, details }) {
       `,
       [listId, text, icon ?? null, normalizeDetails(details), userId]
     );
+
+    if (!imageFromEntryId) {
+      return inserted;
+    }
+
+    // The join on the source's list keeps images of other lists out, whatever id is sent.
+    const copied = await client.query(
+      `
+        WITH copied AS (
+          INSERT INTO entry_images (entry_id, mime_type, data, byte_size)
+          SELECT $1, i.mime_type, i.data, i.byte_size
+          FROM entry_images i
+          JOIN entries src ON src.id = i.entry_id
+          WHERE i.entry_id = $2 AND src.list_id = $3
+          RETURNING entry_id
+        )
+        UPDATE entries
+        SET image_updated_at = NOW()
+        WHERE id IN (SELECT entry_id FROM copied)
+        RETURNING ${ENTRY_COLUMNS}
+      `,
+      [inserted.rows[0].id, imageFromEntryId, listId]
+    );
+
+    return copied.rows[0] ? copied : inserted;
   });
 
   if (!created) {

@@ -4,6 +4,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../i18n";
 import EntryTile from "./EntryTile";
+import { useEntryImage } from "../../hooks/useEntryImage";
+
+vi.mock("../../hooks/useEntryImage", () => ({ useEntryImage: vi.fn(() => ({ url: null, status: "idle" })) }));
+const useEntryImageMock = vi.mocked(useEntryImage);
 
 describe("EntryTile", () => {
   beforeEach(() => {
@@ -114,5 +118,57 @@ describe("EntryTile", () => {
 
     fireEvent.mouseUp(tile);
     expect(tile.className).not.toContain("entry-tile--pressing");
+  });
+
+  describe("with an image", () => {
+    const entry = { id: "entry-img", text: "Cream", status: "open" as const, icon: "IconMilk", image_updated_at: "v1" };
+
+    it("keeps the DOM of an entry without an image unchanged", () => {
+      const { container } = render(<EntryTile entry={{ id: "entry-plain", text: "Bread", status: "open" }} onViewImage={vi.fn()} />);
+
+      expect(container.firstElementChild?.tagName).toBe("BUTTON");
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      expect(useEntryImageMock).not.toHaveBeenCalled();
+    });
+
+    it("shows the thumbnail beside the toggle button once the image is loaded", () => {
+      useEntryImageMock.mockReturnValue({ url: "blob:thumb", status: "ready" });
+      render(<EntryTile entry={entry} listId="list-1" onViewImage={vi.fn()} />);
+
+      const thumbnail = screen.getByRole("button", { name: "View image of Cream" });
+      expect(thumbnail.querySelector("img")?.getAttribute("src")).toBe("blob:thumb");
+      expect(screen.getByTestId("entry-tile-entry-img").getAttribute("aria-label")).toBe("Mark Cream done");
+      expect(useEntryImageMock).toHaveBeenCalledWith("list-1", "entry-img", "v1");
+    });
+
+    it("shows the icon while the image loads", () => {
+      useEntryImageMock.mockReturnValue({ url: null, status: "loading" });
+      render(<EntryTile entry={entry} listId="list-1" onViewImage={vi.fn()} />);
+
+      expect(screen.getByRole("button", { name: "View image of Cream" }).querySelector("img")).toBeNull();
+      expect(screen.getByTestId("entry-tile-icon-entry-img")).toBeTruthy();
+    });
+
+    it("opens the viewer from the thumbnail without toggling the entry", () => {
+      useEntryImageMock.mockReturnValue({ url: "blob:thumb", status: "ready" });
+      const onToggle = vi.fn();
+      const onViewImage = vi.fn();
+      render(<EntryTile entry={entry} listId="list-1" onToggle={onToggle} onViewImage={onViewImage} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "View image of Cream" }));
+
+      expect(onViewImage).toHaveBeenCalledWith("entry-img");
+      expect(onToggle).not.toHaveBeenCalled();
+    });
+
+    it("still toggles from the rest of the tile", () => {
+      useEntryImageMock.mockReturnValue({ url: "blob:thumb", status: "ready" });
+      const onToggle = vi.fn();
+      render(<EntryTile entry={entry} listId="list-1" onToggle={onToggle} onViewImage={vi.fn()} />);
+
+      fireEvent.click(screen.getByTestId("entry-tile-entry-img"));
+
+      expect(onToggle).toHaveBeenCalledWith("entry-img");
+    });
   });
 });

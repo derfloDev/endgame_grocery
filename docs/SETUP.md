@@ -43,6 +43,8 @@ Run exactly one app container: the push worker and the live-update (SSE) fan-out
 
 Container startup logs also print the app version twice: once from `docker/entrypoint.sh` before migrations and once in the backend JSON startup log entry.
 
+Entry images are stored in PostgreSQL, not in a separate volume. The browser shrinks every image before uploading (typically 100–300 KB, at most 1 MiB), so the `postgres_data` volume and database dumps grow by that much per image; a database backup therefore also contains the images. Done entries keep their image until the entry is removed (for example when a list exceeds 200 done entries, the oldest is evicted).
+
 The repository's checked-in `docker-compose.yml` is intentionally kept for local development and starts PostgreSQL only.
 
 ### Environment variables
@@ -153,6 +155,9 @@ The production Nginx configuration in `docker/nginx.conf` keeps all four gzip di
 | `/assets/*` | `public, max-age=31536000, immutable` | Vite content-hashes every file name, so a changed file has a new URL |
 | `/service-worker.js`, `/index.html` and the SPA fallback | `no-cache` | Must be revalidated on every load so users never stay on an old shell or on chunk names that no longer exist |
 | `/fonts/*`, `/icon-*.png`, `/manifest.webmanifest` | `public, max-age=86400` | File names are not hashed, so a change reaches users within a day |
+| `/share-target` | `no-store` | Fallback for a photo shared from Android before the service worker is active: `303` to `/share` with a relative `Location` (`absolute_redirect off`, so the scheme of the TLS proxy in front is kept). `client_max_body_size 0` lifts the body limit here, because nginx checks it before `return`; the body is discarded, never stored or proxied |
+
+The `/api/` location sets `client_max_body_size 2m`. Entry images are uploaded as raw bodies of up to 1 MiB, and the backend enforces that limit itself with a JSON `413 request.too_large`. With nginx's default of 1 MiB, a body just over the limit would get nginx's HTML `413` instead; with 2 MiB, bodies up to 2 MiB reach the backend and get the JSON answer. Bodies over 2 MiB are still rejected by nginx with an HTML `413`, so clients must not expect a JSON body for every `413`. `/share-target` lifts the limit (`0`) only to answer with its redirect; all other locations keep nginx's default.
 
 Every one of these locations repeats the shared security headers (`docker/security-headers.conf`), because nginx does not inherit `add_header` into a location that sets its own; the `/api/` proxy sets none and keeps the server-level headers. `backend/src/nginxCaching.test.js` checks these rules against the configuration text (nginx itself is not started in the unit tests). The Dockerfile runs `nginx -t` after copying both configuration files, checking Alpine's complete installed configuration during CI and release image builds. CI also runs the production-image HTTP smoke check described below. The hashed assets are what lets the service-worker install reuse the browser's cached response for each asset already fetched by the page; the fonts and icons are no longer immutable, but their one-day lifetime serves the same reuse during a cold load. The hashed `/assets/*` files are what lets the service-worker install reuse the browser's cached response for each asset the page already fetched; fonts and icons are no longer immutable, but their one-day lifetime serves the same reuse during a cold load. An earlier model of the production cold load (427,883 bytes counting each path once, about 446 KiB with level 1 gzip) predates the startup bundle split described above and is superseded by the measurement given there; level 5 compression only lowers such figures. None of these numbers was measured against a running Nginx image.
 
@@ -196,6 +201,17 @@ WAF/managed challenges and rate-limit rules matching `/api/*`, and Challenge Pas
 These are account-side checks; deploying this repository does not change them. Keep API
 authorization protected and do not add a public `/api/*` Access exception. Verify recovery on
 actual Android Chrome/Brave and installed PWAs after deployment without clearing site data.
+
+### Sharing photos into the installed app (Android)
+
+The installed app appears in Android's share sheet (manifest `share_target`; Chromium-based
+browsers on Android only, not iOS and not a browser tab). A shared photo is POSTed to
+`/share-target`, which the service worker answers itself: the photo stays on the device and the
+app opens `/share`, behind the normal app login. Nothing extra needs to be public in Access, and
+no Cloudflare rule is needed. Only when the worker is not active yet does the POST reach the
+origin; nginx then redirects to `/share`, whatever the photo's size, and the page reports that no
+image was found and asks to share it again (the photo itself cannot be kept in that case). This is
+rare: Android only offers the share target once the app is installed, which needs an active worker.
 
 ### Cloudflare Access: public PWA resources
 

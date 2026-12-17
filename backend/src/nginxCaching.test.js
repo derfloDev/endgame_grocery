@@ -80,6 +80,36 @@ describe("nginx caching rules", () => {
   });
 });
 
+describe("nginx request bodies", () => {
+  it("lets entry images (up to 1 MiB) through to the API with room for headers", () => {
+    assert.match(location("/api/"), /^\s*client_max_body_size 2m;$/m);
+  });
+
+  it("does not raise the body limit for the static app", () => {
+    // /share-target only lifts the limit to answer with its redirect (see the share target tests).
+    const elsewhere = serverScopes().server
+      .replace(/location \/api\/ \{[^}]*\}/, "")
+      .replace(/location = \/share-target \{[^}]*\}/, "");
+    assert.doesNotMatch(elsewhere, /client_max_body_size/);
+  });
+});
+
+describe("nginx share target fallback", () => {
+  it("sends a shared POST that reached the origin (no service worker yet) to the share page", () => {
+    const body = location("= /share-target");
+
+    assert.match(body, /^\s*return 303 \/share;$/m);
+    // nginx only sees plain HTTP behind the TLS proxy; an absolute Location would say http://.
+    assert.match(body, /^\s*absolute_redirect off;$/m);
+    // nginx checks the body size before `return` runs; a large camera photo must still get the
+    // redirect. The body is discarded, never stored or proxied.
+    assert.match(body, /^\s*client_max_body_size 0;$/m);
+    assert.doesNotMatch(body, /proxy_pass/);
+    assert.equal(cacheControl(body), "no-store");
+    assert.match(body, /include \/etc\/nginx\/security-headers\.conf;/);
+  });
+});
+
 describe("nginx compression", () => {
   it("keeps all application gzip settings in server scope and HTTP-only rules outside it", () => {
     const { server, http } = serverScopes();

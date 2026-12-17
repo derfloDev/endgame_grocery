@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // separately from the development/API integration suite.
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: ["push-notifications.spec.js", "pwa-navigation.spec.js"],
+  testMatch: ["push-notifications.spec.js", "pwa-navigation.spec.js", "share-target.spec.js"],
   workers: 1,
   timeout: 30000,
   reporter: "list",

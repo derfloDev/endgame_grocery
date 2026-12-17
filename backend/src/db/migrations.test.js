@@ -41,6 +41,7 @@ const tokenVersionMigrationPath = path.resolve(
 const queryIndexesMigrationPath = path.resolve(
   "src/db/migrations/1779979000004_add_query_indexes.cjs"
 );
+const entryImagesMigrationPath = path.resolve("src/db/migrations/1797500000000_add_entry_images.cjs");
 const hashCredentialsMigrationPath = path.resolve(
   "src/db/migrations/1779979000003_hash_credentials.cjs"
 );
@@ -666,6 +667,43 @@ describe("database migrations", () => {
 
     assert.doesNotThrow(() => migration.down(pgm));
     assert.deepEqual(calls, [["dropColumns", "entries", ["last_updated_by"]]]);
+  });
+
+  it("creates and removes the entry image storage", async () => {
+    const migration = await import(pathToFileURL(entryImagesMigrationPath));
+    const { calls, pgm } = createPgmSpy();
+
+    assert.doesNotThrow(() => migration.up(pgm));
+    assert.deepEqual(calls, [
+      ["addColumns", "entries", { image_updated_at: { type: "timestamptz", notNull: false } }],
+      [
+        "createTable",
+        "entry_images",
+        {
+          entry_id: {
+            type: "uuid",
+            primaryKey: true,
+            references: "entries(id)",
+            onDelete: "CASCADE"
+          },
+          mime_type: { type: "text", notNull: true },
+          data: { type: "bytea", notNull: true },
+          byte_size: { type: "integer", notNull: true },
+          created_at: { type: "timestamptz", notNull: true, default: { value: "CURRENT_TIMESTAMP" } },
+          updated_at: { type: "timestamptz", notNull: true, default: { value: "CURRENT_TIMESTAMP" } }
+        }
+      ],
+      ["addConstraint", "entry_images", "entry_images_mime_type_check", { check: "mime_type IN ('image/jpeg', 'image/webp')" }],
+      ["addConstraint", "entry_images", "entry_images_byte_size_check", { check: "byte_size > 0 AND byte_size <= 1048576" }]
+    ]);
+
+    calls.length = 0;
+
+    assert.doesNotThrow(() => migration.down(pgm));
+    assert.deepEqual(calls, [
+      ["dropTable", "entry_images"],
+      ["dropColumns", "entries", ["image_updated_at"]]
+    ]);
   });
 
   it("creates and removes per-user list view tracking", async () => {

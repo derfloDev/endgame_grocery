@@ -10,6 +10,8 @@ export interface Entry {
   created_at?: string;
   updated_at?: string;
   last_updated_by?: string | null;
+  /** Version of the entry's photo (when it was last set); `null` or absent without a photo. */
+  image_updated_at?: string | null;
   is_changed?: boolean;
   is_pending_sync?: boolean;
 }
@@ -108,6 +110,10 @@ export interface Suggestion {
   icon?: string | null;
   details?: string;
   useCount?: number;
+  /** The done entry whose photo is copied when the item is added again. */
+  imageEntryId?: string;
+  /** Version of that photo, used to load the thumbnail. */
+  imageUpdatedAt?: string;
 }
 
 // Icon worker

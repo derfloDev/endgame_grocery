@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { FALLBACK_ICON, FALLBACK_ICON_NAME, ICON_REGISTRY, resolveIconName } from "../../data/iconRegistry";
+import { useEntryImage } from "../../hooks/useEntryImage";
 import type { Suggestion } from "../../types";
 import type { ReactElement } from "react";
 import styles from "./RecentlyUsedSection.module.css";
@@ -7,6 +8,8 @@ import styles from "./RecentlyUsedSection.module.css";
 interface RecentlyUsedSectionProps {
   changedDoneTexts?: ReadonlySet<string>;
   items: Suggestion[];
+  /** The list of the items; needed to load the thumbnails of items with a photo. */
+  listId?: string;
   onAdd?: (text: string, iconName: string | null, details?: string) => void;
   onDismiss?: (text: string) => void;
 }
@@ -14,6 +17,7 @@ interface RecentlyUsedSectionProps {
 export default function RecentlyUsedSection({
   changedDoneTexts,
   items,
+  listId = "",
   onAdd,
   onDismiss
 }: RecentlyUsedSectionProps): ReactElement | null {
@@ -44,13 +48,25 @@ export default function RecentlyUsedSection({
                 type="button"
                 onClick={() => onAdd?.(item.text, item.icon ?? null, item.details)}
               >
-                <ItemIcon
-                  aria-hidden="true"
-                  className={styles["recently-used-chip-icon"]}
-                  data-icon-name={resolvedIconName}
-                  size={20}
-                  stroke={1.6}
-                />
+                {item.imageEntryId && item.imageUpdatedAt ? (
+                  <RecentlyUsedThumbnail entryId={item.imageEntryId} listId={listId} version={item.imageUpdatedAt}>
+                    <ItemIcon
+                      aria-hidden="true"
+                      className={styles["recently-used-chip-icon"]}
+                      data-icon-name={resolvedIconName}
+                      size={20}
+                      stroke={1.6}
+                    />
+                  </RecentlyUsedThumbnail>
+                ) : (
+                  <ItemIcon
+                    aria-hidden="true"
+                    className={styles["recently-used-chip-icon"]}
+                    data-icon-name={resolvedIconName}
+                    size={20}
+                    stroke={1.6}
+                  />
+                )}
                 <span className={styles["recently-used-chip-text"]}>{item.text}</span>
                 {isChangedDone ? (
                   <span className={styles["recently-used-change-badge"]}>{t("entry.changeDone")}</span>
@@ -72,4 +88,21 @@ export default function RecentlyUsedSection({
       </div>
     </section>
   );
+}
+
+/** The photo of the done entry the item would copy; the icon is shown until it is loaded. */
+function RecentlyUsedThumbnail({
+  children,
+  entryId,
+  listId,
+  version
+}: {
+  children: ReactElement;
+  entryId: string;
+  listId: string;
+  version: string;
+}): ReactElement {
+  const image = useEntryImage(listId, entryId, version);
+
+  return image.url ? <img alt="" className={styles["recently-used-chip-thumb"]} src={image.url} /> : children;
 }
