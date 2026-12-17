@@ -131,8 +131,11 @@ publishing an image. Missing Docker or host tools fail the smoke check rather th
 The independent `nginx-smoke-arm64` CI job does the same for the `linux/arm64` image under QEMU,
 and additionally asserts `uname -m` is `aarch64` and that the native `bcrypt` module loads.
 It builds with `docker/build-push-action` using the GitHub Actions BuildKit cache, so unchanged
-dependencies skip the emulated `npm ci --omit=dev`. A lockfile or `package.json` change reruns
-the full emulated install. The job is limited to 15 minutes because npm can hang under QEMU;
+dependencies skip the emulated `npm ci --omit=dev --workspace backend`. A lockfile or
+`package.json` change reruns the full emulated install. The runtime stage installs only the
+backend's production dependencies (hoisted to `/app/node_modules`, where the entrypoint runs
+`node-pg-migrate`); the frontend is copied in prebuilt, so its transformers/onnxruntime and
+`sharp` dependencies are not installed in the image. The job is limited to 15 minutes because npm can hang under QEMU;
 rerun a timed-out job.
 The script accepts an already-built local image tag, checks `nginx -t` again and starts nginx on a
 dynamically allocated localhost port. It checks HTTP 200 for the shell, service worker, a discovered
@@ -302,7 +305,7 @@ GitHub Actions runs lint, the frontend type check (`npm run typecheck`), build, 
 
 The workflow files pin current maintained major versions of the GitHub-hosted actions so the pipeline stays compatible with GitHub's Node.js runtime upgrades.
 
-Release Please runs after the `CI` workflow completes successfully on `main` and opens release PRs based on Conventional Commits. That CI gate prevents failed `main` builds from producing a release PR. The workflow uses the `RELEASE_PLEASE_TOKEN` repository secret so the published GitHub Release is emitted as a normal user action and can trigger downstream workflows. Publishing that GitHub Release triggers the dedicated Docker publish workflow, which pushes images to `ghcr.io/derfloDev/endgame-grocery` with the release version tag and `latest`.
+Release Please runs after the `CI` workflow completes successfully on `main` and opens release PRs based on Conventional Commits. That CI gate prevents failed `main` builds from producing a release PR. The workflow uses the `RELEASE_PLEASE_TOKEN` repository secret so the published GitHub Release is emitted as a normal user action and can trigger downstream workflows. Publishing that GitHub Release triggers the dedicated Docker publish workflow, which pushes multi-arch images (`linux/amd64`, `linux/arm64` under QEMU) to `ghcr.io/derfloDev/endgame-grocery` with the release version tag and `latest`. The job is limited to 30 minutes, because an emulated npm install can hang, and it uses the GitHub Actions BuildKit cache (its own `docker-publish` scope plus the `nginx-smoke-arm64` scope of the CI job), so a release with unchanged dependencies skips the emulated install. To publish an existing release again, for example after a timed-out run, start "Docker Publish" by hand (Actions → Docker Publish → Run workflow) on `main` with the tag (for example `v1.12.0`); untick `latest` when the tag is not the newest release. Do not use "Re-run" on an old run: it uses the workflow file stored in that release's tag. The dispatched run still builds the sources and `Dockerfile` of that tag.
 
 Version bumps follow Conventional Commits: `feat` creates a minor release, `fix` creates a patch release, and breaking changes create a major release.
 

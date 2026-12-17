@@ -26,11 +26,15 @@ WORKDIR /app
 # Runtime configuration:
 # REGISTRATION_ENABLED - set to "false" to disable self-registration (default: "true")
 
+# frontend/package.json is needed only so npm ci can check the lockfile against every workspace.
 COPY package*.json ./
 COPY frontend/package.json ./frontend/
 COPY backend/package.json ./backend/
+# Only the backend's production dependencies: the frontend is copied in prebuilt below, and its
+# dependencies (transformers with onnxruntime, sharp) are large and slow to install under QEMU.
+# They are hoisted to /app/node_modules, where the entrypoint runs node-pg-migrate.
 # Built per target platform: npm resolves the matching bcrypt prebuild for the architecture.
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --workspace backend
 
 COPY backend/src ./backend/src
 COPY --from=builder /app/frontend/dist /usr/share/nginx/html

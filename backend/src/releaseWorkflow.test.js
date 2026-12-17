@@ -99,11 +99,76 @@ describe("release workflows", () => {
     assert.match(workflow, /images: ghcr\.io\/derfloDev\/endgame-grocery/);
     assert.match(
       workflow,
-      /type=semver,pattern=\{\{version\}\},value=\$\{\{ github\.event\.release\.tag_name \}\}/
+      /type=semver,pattern=\{\{version\}\},value=\$\{\{ github\.event\.release\.tag_name \|\| inputs\.tag \}\}/
     );
-    assert.match(workflow, /type=raw,value=latest/);
+    assert.match(
+      workflow,
+      /type=raw,value=latest,enable=\$\{\{ github\.event_name == 'release' \|\| inputs\.latest \}\}/
+    );
     assert.match(workflow, /uses: docker\/build-push-action@[0-9a-f]{40} # v7/);
     assert.match(workflow, /push: true/);
+  });
+});
+
+describe("docker publish job", () => {
+  const workflow = () => readRepoFile(".github/workflows/docker-publish.yml");
+
+  it("can be started by hand for an existing release tag", () => {
+    // A re-run of an old run uses the workflow file of its tag; a dispatch uses the fixed one.
+    assert.match(
+      workflow(),
+      /^ {2}workflow_dispatch:\n {4}inputs:\n {6}tag:\n(?: {8}.+\n)*? {8}required: true\n/m
+    );
+    assert.match(workflow(), /^ {6}latest:\n(?: {8}.+\n)*? {8}type: boolean\n/m);
+    assert.match(
+      workflow(),
+      /- uses: actions\/checkout@[0-9a-f]{40} # v6\n {8}with:\n {10}ref: \$\{\{ github\.event\.release\.tag_name \|\| inputs\.tag \}\}\n/
+    );
+  });
+
+  it("is bounded by a timeout, because an emulated npm install can hang", () => {
+    assert.match(workflow(), /^ {2}docker-publish:\n {4}runs-on: ubuntu-latest\n {4}timeout-minutes: 30\n/m);
+  });
+
+  it("builds with the GHA cache of its own scope and the arm64 smoke job", () => {
+    const buildStep = workflow().match(
+      /^ {8}uses: docker\/build-push-action@[0-9a-f]{40} # v7\n {8}with:\n(?: {10}.+\n)+/m
+    );
+    assert.ok(buildStep, "expected a build-push-action step with inputs");
+    const lines = buildStep[0].split("\n");
+    for (const input of [
+      "platforms: linux/amd64,linux/arm64",
+      "push: true",
+      "cache-to: type=gha,scope=docker-publish,mode=max"
+    ]) {
+      assert.ok(lines.includes(`          ${input}`), `missing build input: ${input}`);
+    }
+    assert.match(
+      buildStep[0],
+      /^ {10}cache-from: \|\n {12}type=gha,scope=docker-publish\n {12}type=gha,scope=nginx-smoke-arm64\n/m
+    );
+  });
+});
+
+describe("runtime image", () => {
+  function runtimeStage() {
+    const dockerfile = readRepoFile("Dockerfile");
+    const index = dockerfile.indexOf("AS runtime");
+    assert.ok(index > 0, "expected a runtime stage");
+    return dockerfile.slice(index);
+  }
+
+  it("installs only the backend's production dependencies", () => {
+    // The frontend is copied in prebuilt; its dependencies (transformers/onnxruntime, sharp)
+    // are large and slow to install under QEMU, and the server never loads them.
+    assert.match(runtimeStage(), /^RUN npm ci --omit=dev --workspace backend$/m);
+    assert.doesNotMatch(runtimeStage(), /^RUN npm ci --omit=dev$/m);
+  });
+
+  it("keeps the hoisted node_modules path that the entrypoint uses for migrations", () => {
+    const entrypoint = readRepoFile("docker/entrypoint.sh");
+    assert.ok(entrypoint.includes("node /app/node_modules/node-pg-migrate/bin/node-pg-migrate.js up"));
+    assert.ok(runtimeStage().includes("WORKDIR /app"));
   });
 });
 
