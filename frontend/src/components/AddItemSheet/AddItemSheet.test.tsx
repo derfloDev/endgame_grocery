@@ -97,7 +97,7 @@ describe("AddItemSheet", () => {
 
     view.rerender(<AddItemSheet {...props} open />);
     expect(primeIconWorker).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Milch" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Milch" } });
     expect(primeIconWorker).toHaveBeenCalledTimes(1);
     view.rerender(<AddItemSheet {...props} open={false} />);
     expect(primeIconWorker).toHaveBeenCalledTimes(1);
@@ -113,27 +113,18 @@ describe("AddItemSheet", () => {
     expect(cssSource).toMatch(
       /\.bottom-sheet\s*\{[^}]*padding:\s*var\(--space-5\)\s+var\(--space-4\)\s+var\(--space-5\);/s
     );
-    expect(cssSource).toMatch(
-      /\.add-item-disclosure\s*\{[^}]*display:\s*grid;[^}]*gap:\s*0;[^}]*\}/s
-    );
-    expect(cssSource).toMatch(
-      /\.add-item-disclosure--open\s*\{[^}]*gap:\s*var\(--space-2\);[^}]*\}/s
-    );
-    expect(cssSource).toMatch(
-      /\.add-item-actions\s*\{[^}]*margin-top:\s*-8px;[^}]*\}/s
-    );
   });
 
   it("shows the resolved icon preview and submits it with the item text", async () => {
     const onAdd = vi.fn();
     const { container } = render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Milch" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Milch" } });
 
-    expect(screen.getByRole("button", { name: "Change icon" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All icons" })).toBeTruthy();
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
 
     expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "", { kind: "keep" });
   }, 20000);
@@ -141,13 +132,23 @@ describe("AddItemSheet", () => {
   it("names the icon browser toggle after what it does and reports whether it is open", async () => {
     render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-    const toggleButton = screen.getByRole("button", { name: "Change icon" });
+    const toggleButton = screen.getByRole("button", { name: "All icons" });
     expect(toggleButton.getAttribute("aria-expanded")).toBe("false");
     expect(toggleButton.getAttribute("aria-controls")).toBe(screen.getByTestId("add-item-icon-browser").id);
 
     await userEvent.click(toggleButton);
 
-    expect(screen.getByRole("button", { name: "Hide icons" }).getAttribute("aria-expanded")).toBe("true");
+    expect(toggleButton.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Back to item" })).toBeTruthy();
+  });
+
+  it("labels the item field and the add button without repeating the sheet title", () => {
+    render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
+
+    const dialog = screen.getByRole("dialog", { name: "Add Item" });
+    expect(within(dialog).getByRole("textbox", { name: "Item" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Add to list" })).toBeTruthy();
+    expect(within(dialog).queryByRole("textbox", { name: "Add Item" })).toBeNull();
   });
 
   it("gives the icon browser toggle a touch target of at least 44px", () => {
@@ -156,58 +157,51 @@ describe("AddItemSheet", () => {
     expect(toggleRule).toMatch(/min-height:\s*44px;/);
   });
 
-  it("styles the icon browser toggle as an inline text link", () => {
+  it("puts the suggested icons and the icon browser toggle in one row under the item field", async () => {
     render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-    const toggleButton = screen.getByRole("button", { name: "Change icon" });
-    const toggleRule = cssSource.match(/\.add-item-more-btn\s*\{[^}]*\}/s)?.[0] ?? "";
-    const toggleInteractionRule =
-      cssSource.match(/\.add-item-more-btn:hover,\s*\.add-item-more-btn:focus-visible\s*\{[^}]*\}/s)?.[0] ??
-      "";
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Gemüse" } });
 
+    const toggleButton = screen.getByRole("button", { name: "All icons" });
+    const suggestions = screen.getByRole("group", { name: "Suggested icons" });
+    const toggleRule = cssSource.match(/\.add-item-more-btn\s*\{[^}]*\}/s)?.[0] ?? "";
+
+    expect(toggleButton.parentElement).toBe(suggestions.parentElement);
+    expect(suggestions.compareDocumentPosition(toggleButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText("Item").compareDocumentPosition(suggestions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(suggestions.compareDocumentPosition(screen.getByLabelText("Details (optional)")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toggleButton.className).toContain("add-item-more-btn");
     expect((toggleButton as HTMLButtonElement).type).toBe("button");
-    expect(toggleRule).toMatch(/width:\s*fit-content;/);
-    expect(toggleRule).toMatch(/padding:\s*0\.15rem 0;/);
+    expect(toggleRule).toMatch(/margin-left:\s*auto;/);
     expect(toggleRule).toMatch(/border:\s*0;/);
     expect(toggleRule).toMatch(/background:\s*none;/);
-    expect(toggleRule).toMatch(/font-size:\s*0\.9rem;/);
-    expect(toggleRule).toMatch(/text-decoration:\s*underline;/);
-    expect(toggleRule).toMatch(/text-decoration-color:\s*transparent;/);
-    expect(toggleInteractionRule).toMatch(/text-decoration-color:\s*currentColor;/);
-    expect(toggleInteractionRule).toMatch(/opacity:\s*0\.85;/);
+    expect(cssSource).toMatch(/\.add-item-icon-picker-btn\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/s);
   });
 
-  it("expands the inline icon browser, filters icons, and submits the manually selected icon", async () => {
+  it("opens the icon browser as its own view, filters icons, and submits the manually selected icon", async () => {
     const onAdd = vi.fn();
     const { container } = render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Gemüse" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Gemüse" } });
 
     expect(screen.getByRole("group", { name: "Suggested icons" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Choose Leaf" })).toBeTruthy();
-
     await userEvent.click(screen.getByRole("button", { name: "Choose Leaf" }));
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
-    expect(screen.getByRole("dialog", { name: "Add Item" }).className).toContain("bottom-sheet--browser-open");
-    expect(screen.queryByRole("dialog", { name: "Choose Icon" })).toBeNull();
-    expect(screen.getByLabelText("Add item")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add Item" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "All icons" }));
+
+    const browserDialog = screen.getByRole("dialog", { name: "Choose icon" });
+    expect(browserDialog.className).toContain("bottom-sheet--browser-open");
+    expect(within(browserDialog).getByText("for “Gemüse”")).toBeTruthy();
+    // The item fields and the footer give the icon grid their room; they stay mounted.
+    expect(screen.queryByRole("textbox", { name: "Item" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add to list" })).toBeNull();
     const iconBrowser = screen.getByTestId("add-item-icon-browser");
-    const iconBrowserInner = screen.getByTestId("add-item-icon-browser-inner");
-    const iconSearchInput = screen.getByLabelText("Search icons");
-    expect(iconBrowser).toBeTruthy();
-    expect(iconBrowserInner).toBeTruthy();
-    expect(iconBrowser.className).toContain("add-item-icon-browser--open");
-    expect(iconBrowser.getAttribute("aria-hidden")).toBe("false");
-    expect(iconBrowser.hasAttribute("inert")).toBe(false);
+    const iconSearchInput = screen.getByRole("textbox", { name: "Search icons" });
+    expect(iconBrowser.hidden).toBe(false);
     await waitFor(() => {
       expect(document.activeElement).toBe(iconSearchInput);
     });
-    expect(screen.getByRole("button", { name: "Hide icons" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Zurück" })).toBeNull();
     expect(screen.getAllByTestId("add-item-icon-browser-grid")).toHaveLength(1);
 
     fireEvent.change(iconSearchInput, { target: { value: "trash" } });
@@ -216,26 +210,65 @@ describe("AddItemSheet", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Browse Trash" }));
 
-    expect(screen.getByLabelText("Search icons")).toBeTruthy();
-    expect(screen.getByRole("dialog", { name: "Add Item" }).className).not.toContain("bottom-sheet--browser-open");
-    expect(iconBrowser.className).not.toContain("add-item-icon-browser--open");
-    expect(iconBrowser.getAttribute("aria-hidden")).toBe("true");
-    expect(iconBrowser.getAttribute("inert")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Change icon" })).toBeTruthy();
+    const sheet = screen.getByRole("dialog", { name: "Add Item" });
+    expect(sheet.className).not.toContain("bottom-sheet--browser-open");
+    expect(iconBrowser.hidden).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "All icons" }));
+    });
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
 
     expect(onAdd).toHaveBeenCalledWith("Gemüse", "IconTrash", "", { kind: "keep" });
   }, 20000);
+
+  it("returns from the icon browser with Back or Escape and keeps the icon, details and search reset", async () => {
+    const onAdd = vi.fn();
+    render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Milch" } });
+    fireEvent.change(screen.getByLabelText("Details (optional)"), { target: { value: "2 L" } });
+
+    await userEvent.click(screen.getByRole("button", { name: "All icons" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Search icons" }), { target: { value: "trash" } });
+    await userEvent.click(screen.getByRole("button", { name: "Back to item" }));
+
+    expect(screen.getByRole("dialog", { name: "Add Item" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Details (optional)" }) as HTMLInputElement).value).toBe("2 L");
+    expect(screen.getByRole("group", { name: "Image (optional)" })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "All icons" }));
+    expect((screen.getByRole("textbox", { name: "Search icons" }) as HTMLInputElement).value).toBe("");
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Search icons" }), { key: "Escape" });
+
+    expect(screen.getByRole("dialog", { name: "Add Item" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
+    expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "2 L", { kind: "keep" });
+  }, 20000);
+
+  it("does not pop up the keyboard on touch screens: focus goes to Back instead of the search field", async () => {
+    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query === "(pointer: coarse)", media: query })));
+
+    try {
+      render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: "All icons" }));
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Back to item" }));
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("submits typed details as the third onAdd argument", async () => {
     const onAdd = vi.fn();
     render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Reis" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Reis" } });
     fireEvent.change(screen.getByLabelText("Details (optional)"), { target: { value: "500 g" } });
-    await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
 
     expect(onAdd).toHaveBeenCalledWith("Reis", null, "500 g", { kind: "keep" });
   });
@@ -244,7 +277,7 @@ describe("AddItemSheet", () => {
     const onAdd = vi.fn();
     render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
 
-    const titleInput = screen.getByLabelText("Add item");
+    const titleInput = screen.getByLabelText("Item");
     fireEvent.change(titleInput, { target: { value: "Reis" } });
     fireEvent.keyDown(titleInput, { key: "Enter" });
 
@@ -268,26 +301,24 @@ describe("AddItemSheet", () => {
     );
 
     expect(screen.getByRole("dialog", { name: "Edit Item" })).toBeTruthy();
-    expect((screen.getByLabelText("Edit item") as HTMLInputElement).value).toBe("Milch");
+    expect((screen.getByLabelText("Item") as HTMLInputElement).value).toBe("Milch");
     expect((screen.getByLabelText("Details (optional)") as HTMLInputElement).value).toBe("2L");
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save Item" })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
-    expect((screen.getByLabelText("Edit item") as HTMLInputElement).value).toBe("Milch");
-    expect(screen.getByRole("button", { name: "Save Item" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "All icons" }));
+    expect(within(screen.getByRole("dialog", { name: "Choose icon" })).getByText("for “Milch”")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save Item" })).toBeNull();
     const iconBrowser = screen.getByTestId("add-item-icon-browser");
-    const iconSearchInput = screen.getByLabelText("Search icons");
-    expect(iconBrowser.className).toContain("add-item-icon-browser--open");
-    expect(screen.getByRole("button", { name: "Hide icons" })).toBeTruthy();
+    const iconSearchInput = screen.getByRole("textbox", { name: "Search icons" });
     await waitFor(() => {
       expect(document.activeElement).toBe(iconSearchInput);
     });
     fireEvent.change(iconSearchInput, { target: { value: "banana" } });
     await userEvent.click(screen.getByRole("button", { name: "Browse Banana" }));
 
-    expect(screen.getByLabelText("Search icons")).toBeTruthy();
-    expect(iconBrowser.className).not.toContain("add-item-icon-browser--open");
+    expect((screen.getByRole("textbox", { name: "Item" }) as HTMLInputElement).value).toBe("Milch");
+    expect(iconBrowser.hidden).toBe(true);
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
@@ -331,7 +362,7 @@ describe("AddItemSheet", () => {
       />
     );
 
-    fireEvent.change(screen.getByLabelText("Edit item"), { target: { value: "Milch" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Milch" } });
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
 
     expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "", { kind: "keep" });
@@ -351,10 +382,10 @@ describe("AddItemSheet", () => {
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
+    await userEvent.click(screen.getByRole("button", { name: "All icons" }));
     fireEvent.change(screen.getByLabelText("Search icons"), { target: { value: "banana" } });
     await userEvent.click(screen.getByRole("button", { name: "Browse Banana" }));
-    fireEvent.change(screen.getByLabelText("Edit item"), { target: { value: "Milch" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Milch" } });
     await userEvent.click(screen.getByRole("button", { name: "Save Item" }));
 
     expect(onAdd).toHaveBeenCalledWith("Milch", "Banana", "", { kind: "keep" });
@@ -383,7 +414,7 @@ describe("AddItemSheet", () => {
   it("shows a loading indicator while the icon suggestion is resolving", async () => {
     render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Mil" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Mil" } });
 
     expect(screen.getByLabelText("Loading icon suggestion")).toBeTruthy();
     expect(screen.queryByTestId("add-item-icon-preview")).toBeNull();
@@ -392,7 +423,7 @@ describe("AddItemSheet", () => {
   it("uses a not-allowed cursor for the disabled submit button", () => {
     render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-    const submitButton = screen.getByRole("button", { name: "Add Item" });
+    const submitButton = screen.getByRole("button", { name: "Add to list" });
 
     expect((submitButton as HTMLButtonElement).disabled).toBe(true);
     expect(cssSource).toMatch(
@@ -404,13 +435,13 @@ describe("AddItemSheet", () => {
     const onAdd = vi.fn().mockResolvedValue(true);
     const { container } = render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Tom" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Tom" } });
 
     const inputWrap = requireElement(container.querySelector<HTMLElement>(".eg-input-wrap"));
     const inputAnchor = requireElement(container.querySelector<HTMLElement>(".eg-input-anchor"));
     expect(inputWrap).toBeTruthy();
     expect(inputAnchor).toBeTruthy();
-    expect(screen.getByLabelText("Add item").getAttribute("autocomplete")).toBe("off");
+    expect(screen.getByLabelText("Item").getAttribute("autocomplete")).toBe("off");
     expect(within(inputAnchor).getByRole("listbox", { name: "Autocomplete suggestions" })).toBeTruthy();
     expect(within(inputAnchor).getByRole("option", { name: "Tomaten" })).toBeTruthy();
 
@@ -418,7 +449,7 @@ describe("AddItemSheet", () => {
 
     expect(onAdd).toHaveBeenCalledWith("Tomaten", "IconSalad", "", { kind: "keep" });
     expect(screen.getByRole("dialog", { name: "Add Item" })).toBeTruthy();
-    expect((screen.getByLabelText("Add item") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Item") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Details (optional)") as HTMLInputElement).value).toBe("");
     expect(screen.queryByRole("listbox", { name: "Autocomplete suggestions" })).toBeNull();
     expect(cssSource).toMatch(
@@ -431,12 +462,12 @@ describe("AddItemSheet", () => {
   it("closes the dropdown when clicking outside the input anchor", async () => {
     const { container } = render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Tom" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Tom" } });
 
     const inputAnchor = requireElement(container.querySelector<HTMLElement>(".eg-input-anchor"));
     expect(within(inputAnchor).getByRole("listbox", { name: "Autocomplete suggestions" })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
+    await userEvent.click(screen.getByRole("button", { name: "All icons" }));
 
     expect(screen.queryByRole("listbox", { name: "Autocomplete suggestions" })).toBeNull();
   });
@@ -444,7 +475,7 @@ describe("AddItemSheet", () => {
   it("keeps the preview icon outside the dropdown anchor and inline to the right of the input", async () => {
     const { container } = render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Milch" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Milch" } });
 
     const inputWrap = requireElement(container.querySelector<HTMLElement>(".eg-input-wrap"));
     const inputAnchor = requireElement(container.querySelector<HTMLElement>(".eg-input-anchor"));
@@ -462,40 +493,24 @@ describe("AddItemSheet", () => {
     expect(cssSource).toMatch(/\.eg-input-anchor\s*\{[^}]*flex:\s*1;[^}]*position:\s*relative;/s);
   });
 
-  it("keeps the icon browser mounted while collapsed and marks it inert until opened", async () => {
+  it("keeps the icon browser mounted but hidden until opened", () => {
     render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
     const iconBrowser = screen.getByTestId("add-item-icon-browser");
-    const iconBrowserInner = screen.getByTestId("add-item-icon-browser-inner");
-    const iconBrowserRule =
-      cssSource.match(/\.add-item-icon-browser\s*\{[^}]*\}/s)?.[0] ?? "";
-    const iconBrowserInnerRule =
-      cssSource.match(/\.add-item-icon-browser-inner\s*\{[^}]*\}/s)?.[0] ?? "";
+    expect(iconBrowser.hidden).toBe(true);
+    expect(screen.queryByRole("textbox", { name: "Search icons" })).toBeNull();
+    // Class rules must not override the hidden attribute of the fields, footer or browser.
+    expect(cssSource).toMatch(/\.add-item-form \[hidden\]\s*\{[^}]*display:\s*none;/s);
+  });
 
-    expect(iconBrowser).toBeTruthy();
-    expect(iconBrowserInner).toBeTruthy();
-    expect(iconBrowser.className).not.toContain("add-item-icon-browser--open");
-    expect(iconBrowser.getAttribute("aria-hidden")).toBe("true");
-    expect(iconBrowser.getAttribute("inert")).not.toBeNull();
+  it("lays the open icon browser out as a column whose grid fills the sheet and scrolls", () => {
+    // Two classes: `.bottom-sheet form { display: grid }` must not win over the column layout.
     expect(cssSource).toMatch(
-      /\.add-item-icon-browser\s*\{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*0fr;[^}]*opacity:\s*0;[^}]*transition:\s*[^;]*grid-template-rows/s
+      /\.add-item-form\.add-item-form--browser-open\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-height:\s*0;/s
     );
-    expect(iconBrowserRule).toMatch(/overflow:\s*clip;/);
-    expect(iconBrowserRule).toMatch(/contain:\s*layout;/);
-    expect(iconBrowserInnerRule).toMatch(/overflow:\s*clip;/);
-    expect(iconBrowserInnerRule).toMatch(/overflow-clip-margin:\s*12px;/);
-    expect(iconBrowserInnerRule).toMatch(/display:\s*grid;/);
-    expect(iconBrowserInnerRule).toMatch(/gap:\s*16px;/);
-    expect(iconBrowserInnerRule).toMatch(/padding:\s*4px 4px 0;/);
-    expect(iconBrowserInnerRule).toMatch(/min-height:\s*0;/);
-    expect(iconBrowserInnerRule).not.toMatch(/border-top:/);
-    expect(cssSource).toMatch(/\.add-item-icon-browser--open\s*\{[^}]*grid-template-rows:\s*1fr;[^}]*opacity:\s*1;/s);
-    expect(cssSource).toMatch(/\.add-item-form--browser-open\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/s);
+    expect(cssSource).toMatch(/\.add-item-icon-browser\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s);
     expect(cssSource).toMatch(
-      /\.add-item-disclosure--browser-open\s*\{[^}]*display:\s*flex;[^}]*flex:\s*1;[^}]*flex-direction:\s*column;[^}]*min-height:\s*0;/s
-    );
-    expect(cssSource).toMatch(
-      /\.add-item-icon-browser-inner--browser-open\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*16px;[^}]*overflow:\s*clip;[^}]*min-height:\s*0;/s
+      /\.add-item-icon-browser-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[^}]*flex:\s*1;[^}]*overflow-y:\s*auto;/s
     );
   });
 
@@ -507,6 +522,7 @@ describe("AddItemSheet", () => {
   it("uses dynamic viewport height for the icon browser sheet", () => {
     expect(cssSource).toMatch(/\.bottom-sheet\s*\{[^}]*max-height:\s*min\(80dvh,\s*44rem\);/s);
     expect(cssSource).toMatch(/\.bottom-sheet--browser-open\s*\{[^}]*max-height:\s*min\(92dvh,\s*44rem\);/s);
+    expect(cssSource).toMatch(/\.bottom-sheet--browser-open\s*\{[^}]*height:\s*min\(92dvh,\s*44rem\);/s);
     expect(cssSource).not.toMatch(/max-height:\s*min\(80vh,\s*44rem\);/);
   });
 
@@ -522,7 +538,7 @@ describe("AddItemSheet", () => {
     try {
       render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-      await userEvent.click(screen.getByLabelText("Add item"));
+      await userEvent.click(screen.getByLabelText("Item"));
 
       expect(scrollIntoView).toHaveBeenCalledWith({
         behavior: "smooth",
@@ -561,8 +577,8 @@ describe("AddItemSheet", () => {
         target: { files: [new File(["x"], "cream.jpg", { type: "image/jpeg" })] }
       });
       await screen.findByRole("img", { name: "Image preview" });
-      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
-      await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+      await userEvent.type(screen.getByLabelText("Item"), "Cream");
+      await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
 
       await waitFor(() => { expect(onAdd).toHaveBeenCalledTimes(1); });
       expect(onAdd.mock.calls[0][3]).toEqual({ kind: "set", blob: expect.any(Blob) });
@@ -577,8 +593,8 @@ describe("AddItemSheet", () => {
         target: { files: [new File(["x"], "cream.jpg", { type: "image/jpeg" })] }
       });
       await screen.findByRole("img", { name: "Image preview" });
-      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
-      await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+      await userEvent.type(screen.getByLabelText("Item"), "Cream");
+      await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
 
       await waitFor(() => { expect(onAdd).toHaveBeenCalledTimes(1); });
       expect(screen.getByRole("img", { name: "Image preview" })).toBeTruthy();
@@ -625,14 +641,14 @@ describe("AddItemSheet", () => {
       const onAdd = vi.fn().mockResolvedValue(true);
       render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
 
-      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
+      await userEvent.type(screen.getByLabelText("Item"), "Cream");
       fireEvent.change(screen.getByTestId("entry-image-gallery-input"), {
         target: { files: [new File(["x"], "cream.jpg", { type: "image/jpeg" })] }
       });
 
-      const submit = screen.getByRole("button", { name: "Add Item" }) as HTMLButtonElement;
+      const submit = screen.getByRole("button", { name: "Add to list" }) as HTMLButtonElement;
       await waitFor(() => { expect(submit.disabled).toBe(true); });
-      fireEvent.keyDown(screen.getByLabelText("Add item"), { key: "Enter" });
+      fireEvent.keyDown(screen.getByLabelText("Item"), { key: "Enter" });
       expect(onAdd).not.toHaveBeenCalled();
 
       await act(async () => { finish(new Blob(["small"], { type: "image/webp" })); });
@@ -646,8 +662,8 @@ describe("AddItemSheet", () => {
       const onAdd = vi.fn(() => new Promise<boolean>((resolve) => { resolveAdd = resolve; }));
       render(<AddItemSheet listId="list-1" open onAdd={onAdd} onClose={vi.fn()} />);
 
-      await userEvent.type(screen.getByLabelText("Add item"), "Cream");
-      await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
+      await userEvent.type(screen.getByLabelText("Item"), "Cream");
+      await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
 
       expect((screen.getByTestId("entry-image-gallery-input") as HTMLInputElement).disabled).toBe(true);
       expect((screen.getByRole("button", { name: "Gallery" }) as HTMLButtonElement).disabled).toBe(true);
@@ -663,7 +679,7 @@ describe("AddItemSheet", () => {
       });
       await screen.findByRole("img", { name: "Image preview" });
 
-      await userEvent.type(screen.getByLabelText("Add item"), "Tom");
+      await userEvent.type(screen.getByLabelText("Item"), "Tom");
       const suggestion = await within(container).findByRole("option", { name: /Tomaten$/ });
       await userEvent.click(suggestion);
 

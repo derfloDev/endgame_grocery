@@ -177,8 +177,8 @@ test.describe("shopping lists", () => {
     const addItemSheet = page.getByRole("dialog", { name: "Add Item" });
     await expect(addItemSheet).toBeVisible();
 
-    await addItemSheet.getByRole("textbox", { name: "Add item" }).fill(itemText);
-    await page.getByRole("button", { name: "Add Item" }).click();
+    await addItemSheet.getByRole("textbox", { name: "Item", exact: true }).fill(itemText);
+    await addItemSheet.getByRole("button", { name: "Add to list" }).click();
 
     await expect(page.getByText(itemText)).toBeVisible();
   });

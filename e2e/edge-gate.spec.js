@@ -50,8 +50,8 @@ async function setup(page) {
 async function addItem(page, text) {
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Add Item", exact: true });
-  await sheet.getByRole("textbox", { name: "Add item", exact: true }).fill(text);
-  await sheet.getByRole("button", { name: "Add Item", exact: true }).click();
+  await sheet.getByRole("textbox", { name: "Item", exact: true }).fill(text);
+  await sheet.getByRole("button", { name: "Add to list", exact: true }).click();
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   // The sheet covers the backdrop's center; click its exposed top-left corner.
   await page.getByRole("button", { name: "Close sheet", exact: true }).click({ position: { x: 10, y: 10 } });

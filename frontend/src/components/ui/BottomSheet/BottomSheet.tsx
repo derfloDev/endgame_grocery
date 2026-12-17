@@ -15,6 +15,10 @@ interface BottomSheetProps {
   describedBy?: string;
   /** Stacks the sheet above other open sheets, e.g. a confirmation asked from a sheet. */
   isTopLayer?: boolean;
+  /** A control before the title, such as a Back button of a sheet's second view. */
+  leading?: ReactNode;
+  /** A short line under the title. */
+  subtitle?: string;
 }
 
 export default function BottomSheet({
@@ -26,7 +30,9 @@ export default function BottomSheet({
   children,
   role = "dialog",
   describedBy,
-  isTopLayer = false
+  isTopLayer = false,
+  leading,
+  subtitle
 }: BottomSheetProps): ReactElement | null {
   const { t } = useTranslation();
 
@@ -53,7 +59,17 @@ export default function BottomSheet({
       />
       <div aria-describedby={describedBy} aria-label={title} aria-modal="true" className={resolvedClassName} role={role}>
         <div className={styles["bottom-sheet-handle"]} />
-        <div className={styles["bottom-sheet-title"]}>{title}</div>
+        {leading || subtitle ? (
+          <div className={styles["bottom-sheet-header"]}>
+            {leading}
+            <div className={styles["bottom-sheet-heading"]}>
+              <div className={styles["bottom-sheet-title"]}>{title}</div>
+              {subtitle ? <div className={styles["bottom-sheet-subtitle"]}>{subtitle}</div> : null}
+            </div>
+          </div>
+        ) : (
+          <div className={styles["bottom-sheet-title"]}>{title}</div>
+        )}
         {children}
       </div>
     </>

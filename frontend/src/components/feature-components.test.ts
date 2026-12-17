@@ -21,7 +21,7 @@ const moduleComponents = [
 ];
 
 const moduleClasses = {
-  AddItemSheet: ["add-item-form", "add-item-form--browser-open", "add-item-icon-browser-grid--browser-open"],
+  AddItemSheet: ["add-item-form", "add-item-form--browser-open", "add-item-icon-browser", "add-item-icon-browser-grid", "add-item-icon-row", "add-item-back-btn"],
   AutocompleteSuggestions: ["autocomplete-suggestions", "autocomplete-chip"],
   EntryTile: ["entry-tile", "entry-tile--done", "entry-tile-chip", "entry-tile-change-badge"],
   InfoSheet: ["info-sheet-section", "info-sheet-logout", "info-sheet-donate"],

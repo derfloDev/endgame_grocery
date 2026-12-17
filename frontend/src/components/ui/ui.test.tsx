@@ -94,6 +94,21 @@ describe("shared Endgame UI components", () => {
     expect(className.split(" ").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("shows a leading control and a subtitle beside the title when given", () => {
+    render(
+      <BottomSheet leading={<button type="button">Back</button>} open subtitle="for “Milk”" title="Choose icon" onClose={() => {}}>
+        <p>Icons</p>
+      </BottomSheet>
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Choose icon" });
+    const back = screen.getByRole("button", { name: "Back" });
+    const title = screen.getByText("Choose icon");
+    expect(dialog.contains(back)).toBe(true);
+    expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("for “Milk”")).toBeTruthy();
+  });
+
   it("keeps UI primitives in their component folders", () => {
     const componentFiles = [
       "BottomSheet/BottomSheet.tsx",

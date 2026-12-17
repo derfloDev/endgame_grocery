@@ -84,11 +84,11 @@ test("a photo is added, seen live by another member, viewed, re-added from recen
     // Add an entry with a photo from the gallery.
     await ownerPage.getByRole("button", { name: "Add", exact: true }).click();
     const addSheet = ownerPage.getByRole("dialog", { name: "Add Item", exact: true });
-    await addSheet.getByRole("textbox", { name: "Add item", exact: true }).fill("Cream");
+    await addSheet.getByRole("textbox", { name: "Item", exact: true }).fill("Cream");
     await addSheet.getByTestId("entry-image-gallery-input").setInputFiles(FIXTURE);
     await expect(addSheet.getByRole("img", { name: "Image preview" })).toBeVisible();
     const upload = waitForImageRequest(ownerPage, "PUT");
-    await addSheet.getByRole("button", { name: "Add Item", exact: true }).click();
+    await addSheet.getByRole("button", { name: "Add to list", exact: true }).click();
     expect((await upload).status()).toBe(200);
     // The backdrop fills the viewport; its centre is covered by the sheet on desktop.
     await ownerPage.getByRole("button", { name: "Close sheet" }).click({ position: { x: 10, y: 10 } });
