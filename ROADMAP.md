@@ -1,92 +1,84 @@
 # ROADMAP
 
-Goal: the `nginx-smoke-arm64` CI job can no longer hang for up to 6 hours, and it skips the
-QEMU-emulated `npm ci --omit=dev` layer entirely while dependencies are unchanged.
+Goal: one optional photo per list entry. Members can take it with the camera, pick it from the
+gallery or paste it from the clipboard, see it as a thumbnail on the tile and open it full
+screen. On Android, a photo shared from another app (for example a messenger) becomes a new
+entry or is attached to an existing one.
 
-Status: roadmap refinement (2026-10-15). All decisions are resolved (see end); ready for
-`start_plan`.
+Motivation: a partner sends a photo of the exact product ("the cream with the pink lid"). Today
+that photo cannot be stored with the entry, so in the shop you scroll through chats.
 
-## Incident (2026-10-15)
+Status: roadmap refinement done (2026-12-17). All decisions are resolved (see "Decisions").
+Mockup: Claude design canvas "Bild pro Eintrag – Mockup". The screens show the flow; the visual
+design of the current app (tile grid, flat sections, recently used as tiles) wins where the
+mockup differs.
 
-- CI run 38755842196 (push to `main`, merge of PR #93), job `nginx-smoke-arm64`: the step
-  `docker buildx build --platform linux/arm64 --load …` hung from 14:56:42 UTC until it was
-  cancelled manually at 15:20 UTC (> 23 minutes). The job log shows the last active layer was
-  `[runtime 7/15] RUN npm ci --omit=dev`; every other layer had finished.
-- The same code passed 6 minutes earlier as PR run 38754915169 in 3m20s. The previous nine runs of
-  this job took about 3m10s–3m20s. In those runs the emulated `npm ci --omit=dev` layer takes
-  about 117 s; it is the only long layer that runs under QEMU (the builder stage runs natively
-  via `--platform=$BUILDPLATFORM`).
-- Inputs were identical: `node:22-alpine` (`sha256:0a7108bf…`) and `tonistiigi/binfmt:latest`
-  (`sha256:400a4873…`) had the same digests in both runs.
-- Conclusion: a non-deterministic hang of npm/Node under QEMU arm64 emulation, not a code
-  regression. The job has no `timeout-minutes`, so GitHub would only have stopped it after the
-  default 360 minutes.
+## Priority 1 — store and serve one image per entry (backend)
 
-## Priority 1 — bound and avoid the emulated npm install in `nginx-smoke-arm64`
+- New table `entry_images` (one row per entry, `ON DELETE CASCADE`) holding the bytes, plus a
+  nullable `entries.image_updated_at` that every entry payload (REST, SSE) carries.
+- Endpoints under `/api/lists/:id/entries/:entryId/image`: `PUT` (raw body, JPEG or WebP,
+  at most 1 MiB), `GET` (bytes with `ETag`, private cache), `DELETE`.
+- Image changes update the entry (`updated_at`, `last_updated_by`) and send `entry:updated`.
+- Recently used keeps the image: the history response names the done entry that holds it, and
+  creating an entry may copy the image from that done entry of the same list.
+- nginx accepts request bodies up to 2 MiB under `/api/`.
 
-Objective: a hang fails the job quickly, and unchanged dependencies are served from the BuildKit
-cache instead of re-running `npm ci --omit=dev` under QEMU.
+## Priority 2 — attach, show and view images (frontend)
 
-Scope: only `.github/workflows/ci.yml`, job `nginx-smoke-arm64`.
+- The browser shrinks every picked image to at most 1280 px on the long edge and re-encodes it
+  (WebP, JPEG fallback). This also strips EXIF data, including the GPS location.
+- Add/edit sheet: an "Image (optional)" section with Camera, Gallery and Paste, a preview and a
+  remove button.
+- Tile: a thumbnail replaces the icon and is its own button that opens a full-screen viewer.
+  Tap on the tile still toggles, long press still edits.
+- Viewer: image, name, details, close, "Check off" / "Reopen" and "Edit".
+- Recently used tiles show the thumbnail, and re-adding copies the image.
+- Offline: images already seen are cached in IndexedDB and shown offline. Upload and removal
+  need a connection; the controls are disabled offline with a hint.
 
-- Add `timeout-minutes: 15` on the job level.
-- Replace the `docker buildx build --platform linux/arm64 --load -t endgame-grocery:nginx-smoke-arm64 .`
-  step with `docker/build-push-action`, pinned to the same SHA already used in
-  `.github/workflows/docker-publish.yml` (`c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7`), with:
-  - `context: .`, `platforms: linux/arm64`, `load: true`, `push: false`,
-    `tags: endgame-grocery:nginx-smoke-arm64`;
-  - `cache-from: type=gha,scope=nginx-smoke-arm64`;
-  - `cache-to: type=gha,scope=nginx-smoke-arm64,mode=max` (`mode=max` so the builder-stage layers
-    are cached as well).
-- The "Check architecture and native bcrypt module" step and the `smoke-nginx.sh` step stay
-  unchanged and keep using the loaded `endgame-grocery:nginx-smoke-arm64` image.
-- Keep the existing `docker/setup-qemu-action` and `docker/setup-buildx-action` steps.
+## Priority 3 — Android share target (PWA)
 
-## Priority 2 — documentation
+- The web app manifest declares a `share_target` for images.
+- The service worker accepts the shared `POST /share-target`, keeps the image and text in
+  IndexedDB and opens `/share`.
+- `/share` (signed in): pick a list, save as a new entry or attach to an existing open entry,
+  entry text, details prefilled from the shared text.
+- nginx answers a `POST /share-target` that reaches it (no service worker) with a redirect to
+  `/share`, which then explains that nothing was received.
 
-- `docs/DEVELOPMENT.md`, "Production nginx image smoke check" (paragraph on the independent
-  `nginx-smoke-arm64` CI job): mention the 15-minute job timeout and the GitHub Actions BuildKit
-  cache, including that a lockfile or `package.json` change re-runs the emulated install.
-- The local commands in the "arm64 variant" subsection stay valid and unchanged (no cache flags
-  needed locally).
-- `.github/workflows/ci.yml`: update the comment above `nginx-smoke-arm64` to explain the timeout
-  (QEMU npm hang) and the cache.
+## Documentation
 
-## Acceptance criteria
-
-- `nginx-smoke-arm64` has `timeout-minutes: 15`.
-- The image build uses `docker/build-push-action` pinned to
-  `c3c9e263c25d99ce0380d002d59b67737d91b0dc` with `load: true`, `push: false`, platform
-  `linux/arm64`, tag `endgame-grocery:nginx-smoke-arm64` and GHA cache (`scope=nginx-smoke-arm64`,
-  `mode=max` on `cache-to`).
-- The architecture/bcrypt check and `smoke-nginx.sh` steps are unchanged and pass in CI.
-- On a second CI run without lockfile or `package.json` changes, the
-  `[runtime 7/15] RUN npm ci --omit=dev` layer is reported as `CACHED` and the build step is
-  clearly faster than the uncached ~2m45s (verified in the PR's CI runs; a rerun of the PR job is
-  enough).
-- No other job or workflow changes (`nginx-smoke`, `docker-publish.yml` untouched).
-- Docs and the workflow comment are updated as listed in Priority 2.
-- `npm run lint`, `npm run build`, `npm test` pass.
-
-## Known limitation
-
-- When `package-lock.json` or a `package.json` changes (for example dependency updates), the
-  emulated `npm ci --omit=dev` runs again in full; then only the 15-minute timeout protects
-  against a hang (a rerun is the remedy).
-- `docker-publish.yml` keeps the same hang risk for the release arm64 build (decided out of scope).
+- `README.md` features, `docs/DEVELOPMENT.md` (entries API, live updates, offline, service
+  worker, localization, tests), `docs/SETUP.md` (nginx body size, share target fallback,
+  database growth, Cloudflare note).
 
 ## Out of scope
 
-- `nginx-smoke` (amd64) and `docker-publish.yml`: no timeout or cache changes.
-- Moving the production `npm ci --omit=dev` to a native `$BUILDPLATFORM` stage with
-  `--cpu=arm64 --os=linux --libc=musl` (would change the published image and needs install-script
-  review, especially `sharp`).
-- Disabling `@scarf/scarf` analytics during the build.
+- Several images per entry, image editing or cropping.
+- Image upload while offline (no queueing of binary bodies).
+- Server-side image processing (no `sharp` in the backend) and separate thumbnail variants.
+- Images in the API-key v1 API (`/api/v1`) and in push notifications.
+- Web Share Target on iOS/Safari (not supported by WebKit).
 
-## Decisions (user, 2026-10-15)
+## Decisions (user, 2026-12-17)
 
-- D1 — Fixes: job timeout plus BuildKit GHA cache (options 1+2 from the analysis).
-- D2 — Cache wiring: `docker/build-push-action` (already pinned in `docker-publish.yml`), not the
-  CLI plus a runtime-token exposer action.
-- D3 — Scope: only `nginx-smoke-arm64`.
-- D4 — Timeout: 15 minutes.
+- D1 Storage: PostgreSQL, table `entry_images` (`bytea`), no file volume.
+- D2 Done entries keep their image. Re-adding from recently used copies it.
+- D3 Offline: viewing from the local cache works offline; upload and removal are online only.
+- D4 Share target, first version: new entry and attach to an existing open entry.
+- D5 (planner default) One image per entry, stored at most 1 MiB after client-side
+  compression. Accepted types: `image/jpeg`, `image/webp`.
+
+## Acceptance criteria (summary; details in `.ai/PLAN.md`)
+
+- A member adds a photo while adding or editing an entry. Every member sees the thumbnail live
+  and can open the full image. Removing it works the same way.
+- Non-members get 403. Wrong types get 415, bodies over 1 MiB get 413, all with JSON error codes.
+- Deleting an entry or a list removes its image.
+- After checking off and re-adding from recently used, the new entry shows the same image.
+- With the network off, images seen before still show. The image controls are disabled with a
+  hint.
+- On Android with the installed PWA, sharing a photo to "Endgame Grocery" opens `/share`, and
+  saving creates or updates the entry with the image.
+- `npm run lint`, `npm run build`, `npm test` and the relevant Playwright specs pass.
