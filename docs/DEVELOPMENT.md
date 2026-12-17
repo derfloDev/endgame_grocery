@@ -298,7 +298,7 @@ items awaiting their history update appear ahead of known history items.
 
 ## CI/CD
 
-GitHub Actions runs lint, the frontend type check (`npm run typecheck`), build, unit tests, and Playwright E2E tests on every push and pull request. The unit-test job starts a `postgres:16` service, creates the `endgame_grocery_test` database, runs `npm test`, and then runs `npm run test:integration` with `TEST_DATABASE_URL` set. The E2E job provisions PostgreSQL, writes CI test environment variables, applies migrations, installs Chromium, and uploads Playwright artifacts when a run fails.
+GitHub Actions runs lint, the frontend type check (`npm run typecheck`), build, unit tests, and Playwright E2E tests on every push and pull request. The unit-test job starts a `postgres:16` service, creates the `endgame_grocery_test` database, runs `npm test`, and then runs `npm run test:integration` with `TEST_DATABASE_URL` set. The E2E job runs on `ubuntu-24.04` rather than `ubuntu-latest`, because the installed Playwright cannot install Chromium on Ubuntu 26.04; it provisions PostgreSQL, writes CI test environment variables, applies migrations, installs Chromium, and uploads Playwright artifacts when a run fails.
 
 The workflow files pin current maintained major versions of the GitHub-hosted actions so the pipeline stays compatible with GitHub's Node.js runtime upgrades.
 
