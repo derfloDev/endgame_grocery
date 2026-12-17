@@ -1,9 +1,9 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../i18n";
-import { fetchLists } from "../../api/lists";
+import { deleteList, fetchLists } from "../../api/lists";
 import { writeCachedResource } from "../../api/offlineStore";
 import { leaveList } from "../../api/sharing";
 import { useListEvents } from "../../hooks/useListEvents";
@@ -42,6 +42,7 @@ vi.mock("../../hooks/useOfflineQueue", () => ({
 }));
 
 const fetchListsMock = vi.mocked(fetchLists);
+const deleteListMock = vi.mocked(deleteList);
 const useListEventsMock = vi.mocked(useListEvents);
 const leaveListMock = vi.mocked(leaveList);
 const writeCachedResourceMock = vi.mocked(writeCachedResource);
@@ -62,8 +63,7 @@ describe("OverviewPage leave list", () => {
     cleanup();
   });
 
-  it("confirms leaving and removes the shared list from the overview", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("confirms leaving in a sheet and removes the shared list from the overview", async () => {
 
     render(
       <MemoryRouter
@@ -84,12 +84,55 @@ describe("OverviewPage leave list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Actions for Weekly groceries" }));
     await userEvent.click(screen.getByRole("button", { name: "Leave list" }));
 
+    const question = await screen.findByRole("alertdialog", { name: "Leave this shared list?" });
+    expect(question.textContent).toContain("“Weekly groceries”");
+    expect(leaveListMock).not.toHaveBeenCalled();
+    await userEvent.click(within(question).getByRole("button", { name: "Leave list" }));
+
     await waitFor(() => {
       expect(leaveListMock).toHaveBeenCalledWith("list-1", "test-token");
       expect(screen.queryByText("Weekly groceries")).toBeNull();
     });
-    expect(window.confirm).toHaveBeenCalledWith("Leave this shared list?");
     expect(writeCachedResourceMock).toHaveBeenCalledWith("lists", { lists: [] });
+  });
+});
+
+describe("OverviewPage delete list", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    fetchListsMock.mockResolvedValue({ lists: [{ id: "list-1", name: "Weekly groceries", is_owner: true }] });
+    deleteListMock.mockResolvedValue({} as Awaited<ReturnType<typeof deleteList>>);
+    writeCachedResourceMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(cleanup);
+
+  async function askToDelete() {
+    renderOverviewPage();
+    await screen.findByText("Weekly groceries");
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Weekly groceries" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    return screen.findByRole("alertdialog", { name: "Delete this list?" });
+  }
+
+  it("deletes only after the user confirms in the sheet", async () => {
+    const question = await askToDelete();
+
+    expect(question.textContent).toContain("“Weekly groceries” and all its items are removed for everyone.");
+    await userEvent.click(within(question).getByRole("button", { name: "Delete list" }));
+
+    await waitFor(() => expect(screen.queryByText("Weekly groceries")).toBeNull());
+    expect(deleteListMock).toHaveBeenCalledWith("test-token", "list-1");
+  });
+
+  it("keeps the list when the user cancels", async () => {
+    const question = await askToDelete();
+
+    await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+
+    expect(deleteListMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Weekly groceries")).toBeTruthy();
   });
 });
 

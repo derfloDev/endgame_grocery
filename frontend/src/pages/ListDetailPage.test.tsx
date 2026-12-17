@@ -1567,19 +1567,19 @@ describe("ListDetailPage optimistic updates", () => {
   it("lets a shared member confirm leaving and returns to the overview", async () => {
     mockListDetailData();
     leaveListMock.mockResolvedValue(null);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     renderListDetailPage();
 
     await screen.findByText("Weekly groceries");
     await userEvent.click(screen.getByRole("button", { name: "List options" }));
     await userEvent.click(screen.getByRole("button", { name: /Leave list/ }));
+    const question = await screen.findByRole("alertdialog", { name: "Leave this shared list?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Leave list" }));
 
     await waitFor(() => {
       expect(leaveListMock).toHaveBeenCalledWith("list-1", "test-token");
       expect(screen.getByText("Overview landing")).toBeTruthy();
     });
-    expect(window.confirm).toHaveBeenCalledWith("Leave this shared list?");
   });
 });
 
@@ -1599,29 +1599,31 @@ describe("ListDetailPage delete from list options", () => {
     mockOwnList();
     deleteListMock.mockResolvedValue({} as Awaited<ReturnType<typeof deleteList>>);
     vi.mocked(readCachedResource).mockResolvedValue({ lists: [{ id: "list-1" }, { id: "list-2" }] });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     renderListDetailPage();
 
     await screen.findByText("Weekly groceries");
     await userEvent.click(screen.getByRole("button", { name: "List options" }));
     await userEvent.click(screen.getByRole("button", { name: /Delete list/ }));
+    const question = await screen.findByRole("alertdialog", { name: "Delete this list?" });
+    expect(question.textContent).toContain("“Weekly groceries”");
+    await userEvent.click(within(question).getByRole("button", { name: "Delete list" }));
 
-    expect(window.confirm).toHaveBeenCalledWith("Delete this list?");
     expect(await screen.findByRole("status")).toHaveProperty("textContent", "This list was deleted.");
     expect(deleteListMock).toHaveBeenCalledWith("test-token", "list-1");
     expect(writeCachedResourceMock).toHaveBeenCalledWith(LISTS_CACHE_KEY, { lists: [{ id: "list-2" }] });
   });
 
-  it("keeps the list when deleting is not confirmed", async () => {
+  it("keeps the list when deleting is cancelled", async () => {
     mockOwnList();
-    vi.spyOn(window, "confirm").mockReturnValue(false);
 
     renderListDetailPage();
 
     await screen.findByText("Weekly groceries");
     await userEvent.click(screen.getByRole("button", { name: "List options" }));
     await userEvent.click(screen.getByRole("button", { name: /Delete list/ }));
+    const question = await screen.findByRole("alertdialog", { name: "Delete this list?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
 
     expect(deleteListMock).not.toHaveBeenCalled();
     expect(screen.queryByText("Overview landing")).toBeNull();

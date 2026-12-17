@@ -8,6 +8,7 @@ import { SSE_EVENTS } from "../../api/sseEvents";
 import { LISTS_CACHE_KEY, createList, deleteList, fetchLists, renameList } from "../../api/lists";
 import ListCardHome from "../../components/ListCardHome/ListCardHome";
 import NewListSheet from "../../components/NewListSheet/NewListSheet";
+import { useConfirmSheet } from "../../components/ui/ConfirmSheet/useConfirmSheet";
 import DeferredSheet from "../../components/ui/DeferredSheet/DeferredSheet";
 import EmptyState from "../../components/ui/EmptyState/EmptyState";
 import ErrorState from "../../components/ui/ErrorState/ErrorState";
@@ -67,6 +68,7 @@ export default function OverviewPage(): ReactElement {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [showInfo, setShowInfo] = useState<boolean>(false);
   const [showNew, setShowNew] = useState<boolean>(false);
+  const { confirm, confirmSheet } = useConfirmSheet();
   const [sortMode, setSortMode] = useState<OverviewSortMode>(() => {
     const storedSort = window.localStorage.getItem(OVERVIEW_SORT_KEY);
     return isOverviewSortMode(storedSort) ? storedSort : DEFAULT_OVERVIEW_SORT;
@@ -245,8 +247,12 @@ export default function OverviewPage(): ReactElement {
     }
   }
 
-  async function handleDelete(listId: string): Promise<void> {
-    if (!window.confirm(t("list.deleteConfirm"))) {
+  async function handleDelete(listId: string, name: string): Promise<void> {
+    if (!(await confirm({
+      title: t("list.deleteConfirm"),
+      message: t("list.deleteConfirmBody", { name }),
+      confirmLabel: t("list.optionsDelete")
+    }))) {
       return;
     }
 
@@ -259,9 +265,13 @@ export default function OverviewPage(): ReactElement {
     }
   }
 
-  async function handleLeave(listId: string): Promise<void> {
+  async function handleLeave(listId: string, name: string): Promise<void> {
     await leaveSharedList({
-      confirmMessage: t("list.leaveConfirm"),
+      confirm: () => confirm({
+        title: t("list.leaveConfirm"),
+        message: t("list.leaveConfirmBody", { name }),
+        confirmLabel: t("list.leaveList")
+      }),
       listId,
       token,
       onError: setError,
@@ -328,8 +338,8 @@ export default function OverviewPage(): ReactElement {
               <ListCardHome
                 key={list.id}
                 list={list}
-                onDelete={() => void handleDelete(list.id)}
-                onLeave={list.is_owner ? undefined : () => void handleLeave(list.id)}
+                onDelete={() => void handleDelete(list.id, list.name)}
+                onLeave={list.is_owner ? undefined : () => void handleLeave(list.id, list.name)}
                 onOpen={() => navigate(`/lists/${list.id}`)}
                 onRename={(name) => void submitRename(list.id, name)}
               />
@@ -346,6 +356,7 @@ export default function OverviewPage(): ReactElement {
         onAdd={(name) => void createListByName(name)}
         onClose={() => setShowNew(false)}
       />
+      {confirmSheet}
     </div>
   );
 }

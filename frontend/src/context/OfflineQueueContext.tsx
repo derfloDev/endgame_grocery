@@ -186,6 +186,11 @@ export function OfflineQueueProvider({ children, timings }: OfflineQueueProvider
       if (recovered) void checkAndDrain();
     });
     function handleWake(): void { void checkAndDrain(); }
+    // Without queued work, wake-ups do not probe. A lost connection is still worth one probe:
+    // the banner then tells the user that the lists on screen may be stale.
+    function handleOffline(): void {
+      void ensureFreshState(probeTimings).finally(() => void checkAndDrain());
+    }
     function handleQueueChanged(): void {
       void refreshQueuedCount();
       void checkAndDrain();
@@ -194,7 +199,7 @@ export function OfflineQueueProvider({ children, timings }: OfflineQueueProvider
       if (document.visibilityState === "visible") void checkAndDrain();
     }
     window.addEventListener("online", handleWake);
-    window.addEventListener("offline", handleWake);
+    window.addEventListener("offline", handleOffline);
     window.addEventListener("pageshow", handleWake);
     window.addEventListener("focus", handleWake);
     window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, handleQueueChanged);
@@ -211,13 +216,13 @@ export function OfflineQueueProvider({ children, timings }: OfflineQueueProvider
       unsubscribe();
       unsubscribeSession();
       window.removeEventListener("online", handleWake);
-      window.removeEventListener("offline", handleWake);
+      window.removeEventListener("offline", handleOffline);
       window.removeEventListener("pageshow", handleWake);
       window.removeEventListener("focus", handleWake);
       window.removeEventListener(OFFLINE_QUEUE_CHANGED_EVENT, handleQueueChanged);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [cancelRetry, checkAndDrain, refreshQueuedCount]);
+  }, [cancelRetry, checkAndDrain, probeTimings, refreshQueuedCount]);
 
   // Memoised so that consumers only re-render when the queue state actually changes.
   const value = useMemo(

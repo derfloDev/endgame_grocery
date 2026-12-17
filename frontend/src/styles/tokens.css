@@ -5,6 +5,8 @@
 
   --neon-purple: #8B2BE2;
   --neon-violet: #A855F7;
+  /* Violet for text (chips, ghost buttons, text links): --neon-violet is too dark for small text. */
+  --text-accent: #B57BFA;
   --neon-cyan: #00E5FF;
   --neon-blue: #3B82F6;
 

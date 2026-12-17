@@ -18,13 +18,12 @@ import { useListEvents } from "../../hooks/useListEvents";
 import { useOfflineQueue } from "../../hooks/useOfflineQueue";
 import { usePushNotifications } from "../../hooks/usePushNotifications";
 import { getRecentlyUsedDisplayState } from "../recentlyUsedState";
-import { deleteOwnList } from "../deleteListAction";
-import { leaveSharedList } from "../leaveListAction";
 import styles from "./ListDetailPage.module.css";
 import { getListDetailErrorText, isSessionExpiredError } from "./listDetailErrors";
 import { getChangeKind, getInitials } from "./listDetailUtils";
 import { useEntryTiles } from "./useEntryTiles";
 import { useListDetailData } from "./useListDetailData";
+import { useListExitActions } from "./useListExitActions";
 import { useListLifecycleEvents } from "./useListLifecycleEvents";
 import { AddItemSheet, ImageViewerSheet, ListOptionsSheet, RenameListSheet, ShareListSheet } from "./lazySheets";
 import type { Entry } from "../../types";
@@ -88,6 +87,7 @@ export default function ListDetailPage(): ReactElement {
     syncVersion,
     token
   });
+  const { confirmSheet, deleteList, leaveList } = useListExitActions({ listId, listName: list?.name ?? "", token, onError: reportError });
   const shouldShowPushToggle = list !== null && (!list.is_owner || members.length > 1);
   const {
     isReady: isPushReady,
@@ -153,16 +153,6 @@ export default function ListDetailPage(): ReactElement {
     } catch (submitError) {
       setShareError(getErrorMessage(submitError, t));
     }
-  }
-
-  async function handleLeave(): Promise<void> {
-    await leaveSharedList({
-      confirmMessage: t("list.leaveConfirm"),
-      listId,
-      token,
-      onError: reportError,
-      onSuccess: () => navigate("/")
-    });
   }
 
   const { handleEdit, handleToggle, handleViewImage, normalizedSearchQuery, openEntries, visibleEntries } = useEntryTiles({
@@ -352,14 +342,8 @@ export default function ListDetailPage(): ReactElement {
           } : undefined}
           open={showOptions}
           onClose={() => setShowOptions(false)}
-          onDeleteSelect={() => void deleteOwnList({
-            confirmMessage: t("list.deleteConfirm"),
-            listId,
-            token,
-            onError: reportError,
-            onSuccess: () => navigate("/", { replace: true, state: { notice: t("detail.listDeleted") } })
-          })}
-          onLeaveSelect={() => void handleLeave()}
+          onDeleteSelect={() => void deleteList()}
+          onLeaveSelect={() => void leaveList()}
           onRenameSelect={() => setShowRename(true)}
           onShareSelect={() => setShowShare(true)}
         />
@@ -387,6 +371,7 @@ export default function ListDetailPage(): ReactElement {
           onShareSubmit={handleShareSubmit}
         />
       </DeferredSheet>
+      {confirmSheet}
     </div>
   );
 }

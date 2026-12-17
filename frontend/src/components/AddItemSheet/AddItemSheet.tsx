@@ -409,7 +409,7 @@ export default function AddItemSheet({
           </div>
         </div>
 
-        <div className={`button-row ${styles["add-item-actions"]}`}>
+        <div className={`sheet-actions ${styles["add-item-actions"]}`}>
           <button className="eg-btn-ghost" type="button" onClick={onClose}>
             {t("common.cancel")}
           </button>

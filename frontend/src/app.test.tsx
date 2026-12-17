@@ -651,7 +651,6 @@ describe("authentication shell", () => {
 
   it("creates, renames, and deletes a list from the overview", async () => {
     seedAuthSession("user-1");
-    vi.stubGlobal("confirm", vi.fn(() => true));
     routes.on("GET", "/api/lists", () => ({
       ok: true,
       json: async () => ({ lists: [] })
@@ -695,6 +694,8 @@ describe("authentication shell", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Actions for Renamed list" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const confirmSheet = await screen.findByRole("alertdialog", { name: "Delete this list?" });
+    await userEvent.click(within(confirmSheet).getByRole("button", { name: "Delete list" }));
 
     await waitFor(() => {
       expect(screen.queryByText("Renamed list")).toBeNull();
@@ -1697,7 +1698,6 @@ describe("authentication shell", () => {
 
   it("queues offline writes and refreshes after reconnect", async () => {
     seedAuthSession("user-1");
-    vi.stubGlobal("confirm", vi.fn(() => true));
     let createdList = false;
     const list = { id: "list-99", name: "Queued list", owner_name: "Demo User", is_owner: true };
     routes.on("GET", "/api/lists", () => ({ json: async () => ({ lists: createdList ? [list] : [] }) }));

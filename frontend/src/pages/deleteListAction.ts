@@ -3,7 +3,8 @@ import { readCachedResource, writeCachedResource } from "../api/offlineStore";
 import type { List } from "../types";
 
 interface DeleteOwnListOptions {
-  confirmMessage: string;
+  /** Asks the user (a confirmation sheet); resolves true to go ahead. */
+  confirm: () => Promise<boolean>;
   listId: string;
   token: string;
   onError: (error: unknown) => void;
@@ -15,13 +16,13 @@ interface DeleteOwnListOptions {
  * delete that was queued offline does not keep showing the list there until the queue syncs.
  */
 export async function deleteOwnList({
-  confirmMessage,
+  confirm,
   listId,
   token,
   onError,
   onSuccess
 }: DeleteOwnListOptions): Promise<void> {
-  if (!window.confirm(confirmMessage)) {
+  if (!(await confirm())) {
     return;
   }
 

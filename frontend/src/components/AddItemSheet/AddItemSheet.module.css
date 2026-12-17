@@ -102,7 +102,7 @@
   padding: 0.15rem 0;
   border: 0;
   background: none;
-  color: var(--neon-violet);
+  color: var(--text-accent);
   font: inherit;
   font-size: 0.9rem;
   cursor: pointer;

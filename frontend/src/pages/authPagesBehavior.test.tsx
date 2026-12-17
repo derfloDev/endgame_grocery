@@ -96,6 +96,18 @@ describe("LoginPage submission", () => {
   });
 });
 
+describe("LoginPage layout", () => {
+  it("places the forgot-password link with the password field, before the log in button", () => {
+    renderPage("/login");
+    const password = screen.getByLabelText("Password");
+    const forgot = screen.getByRole("link", { name: "Forgot password?" });
+    const submit = screen.getByRole("button", { name: /log in/i });
+    expect(password.closest(".eg-field")?.contains(forgot)).toBe(true);
+    expect(password.compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(forgot.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe("RegisterPage invitations", () => {
   it("passes the invite token, stores the returned session and opens the shared list", async () => {
     vi.mocked(auth.register).mockResolvedValue({ token: "new-session", user: account, listId: "list-7" });

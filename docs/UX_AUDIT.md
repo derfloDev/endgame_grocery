@@ -25,16 +25,16 @@ sheets, image viewer, List options, Share list and Rename sheets, `/share` page.
 | 9 | List detail | "Owner" chip repeated on every own list; member initials had no accessible name. | H8, WCAG 1.1.1 | 1 | Ownership chip only for lists shared with the user; initials expose the member's name. |
 | 10 | Info & Settings | The Buy Me a Coffee badge is a remote image: a broken image offline and a third-party request. | H8, offline consistency | 1 | Local text button with the same link. |
 | 11 | List detail | The notification opt-in was a large button on top of the list, and owners could delete a list only from the overview card menu. | H8, H4 consistency | 2 | Notifications and "Delete list" (owners, last row) moved into List options; the toggle stays in the sheet and shows its errors there. |
+| 12 | All signed-in pages | With an empty offline queue, losing the connection showed no banner: the user could not tell that the lists may be stale. | H1 visibility of system status | 3 | The browser `offline` event now runs one reachability probe even with an empty queue; a failed probe shows the existing "cached data" banner. (Was R1.) |
+| 13 | Delete list, leave list, regenerate API key | Native `window.confirm` dialogs: unstyled, not localized by the app, and without the list name. | H3 user control, H4, H5 error prevention | 2 | Styled confirmation sheet (`ConfirmSheet`, `role="alertdialog"`) with the list name, the consequence, a named action ("Delete list", "Leave list", "Generate new key") and Cancel focused first; Escape and the backdrop cancel. (Was R3.) |
+| 14 | Chips, ghost buttons, section labels | `--neon-violet` text on `--bg-raised` was 4.4:1, just below AA. | WCAG 1.4.3 | 2 | New `--text-accent` token (#B57BFA, ≥ 5.4:1 including the tinted chip background) for violet text; `--neon-violet` stays for borders and glows. (Was R4.) |
+| 15 | Sheets | Cancel and the primary action had different widths. | Fitts's law, Jakob's law | 1 | `.sheet-actions`: two equal columns, Cancel left, primary right where the thumb rests (New list, Rename, Add/Edit item, confirmation sheet). (Was R5.) |
+| 16 | Login | "Forgot password?" sat in the same row as the Log in button. | Fitts's law, Jakob's law | 1 | Link right-aligned under the password field; full-width Log in button; "Create account" centred below. (Was R6.) |
 
 ## Open recommendations (not changed)
 
 | # | Screen | Finding | Principle | Sev | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| R1 | All signed-in pages | With an empty offline queue, losing the connection shows no banner: the user cannot tell that the lists may be stale. This follows the documented reachability design (no probe without queued work). | H1 visibility of system status | 3 | On the browser `offline` event (and on a failed read), run one reachability probe even with an empty queue and show the existing "cached" banner. |
-| R3 | Delete list, leave list, regenerate API key | Native `window.confirm` dialogs: unstyled, not localized by the app, and a modal stop for a recoverable action. | H3 user control, H4 | 2 | Use a styled confirmation sheet, or undo via a toast where the server allows restoring. |
-| R4 | Chips | `--neon-violet` text on `--bg-raised` is 4.4:1, just below AA for small bold text. | WCAG 1.4.3 | 2 | Lighten the violet text token for text (for example #B57BFA) and keep the current one for borders and glows. |
-| R5 | Sheets | Cancel and the primary action have different widths and the primary is not at the right edge where the thumb rests. | Fitts's law, Jakob's law | 1 | Give both buttons equal width (`flex: 1`), primary on the right. |
-| R6 | Login | "Forgot password?" sits in the same row as the Log in button. | Fitts's law, Jakob's law | 1 | Move it under the password field, the common place for it. |
 | R7 | Overview header | Wordmark and logo icon both show the brand; the header icon buttons are 36 px. | H8, Fitts's law | 1 | Keep one brand mark; raise icon buttons to 40–44 px. |
 | R8 | Copy | Playful labels such as "Manage squad access" and "Sign in to access your mission" are less clear than plain wording. | H2, UX writing (clarity over personality) | 1 | Keep the brand voice in titles, use plain words in action labels ("Manage who has access"). |
 

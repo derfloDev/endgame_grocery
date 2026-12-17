@@ -226,22 +226,26 @@ describe("InfoSheet", () => {
     expect(screen.getByText("Copied!")).toBeTruthy();
   });
 
-  it("asks for confirmation before replacing an existing key", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("asks for confirmation in a sheet before replacing an existing key", async () => {
+    const nativeConfirm = vi.spyOn(window, "confirm");
 
     render(<InfoSheet open onClose={() => {}} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
 
-    expect(confirm).toHaveBeenCalledTimes(1);
+    const question = screen.getByRole("alertdialog", { name: "Generate a new API key?" });
+    expect(question.textContent).toContain("The current key stops working immediately");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
     expect(mocks.regenerateApiKey).not.toHaveBeenCalled();
     expect(screen.getByText("•••• ey-1")).toBeTruthy();
 
-    confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Generate new key" }));
 
     expect(mocks.regenerateApiKey).toHaveBeenCalledWith("jwt-token");
     expect(await screen.findByText("api-key-2")).toBeTruthy();
-    confirm.mockRestore();
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    nativeConfirm.mockRestore();
   });
 });

@@ -9,6 +9,12 @@ interface BottomSheetProps {
   browserOpen?: boolean;
   className?: string;
   children?: ReactNode;
+  /** `alertdialog` for questions that need an answer, such as a confirmation. */
+  role?: "dialog" | "alertdialog";
+  /** Id of the element that describes the sheet (read out with the title). */
+  describedBy?: string;
+  /** Stacks the sheet above other open sheets, e.g. a confirmation asked from a sheet. */
+  isTopLayer?: boolean;
 }
 
 export default function BottomSheet({
@@ -17,7 +23,10 @@ export default function BottomSheet({
   title,
   browserOpen = false,
   className = "",
-  children
+  children,
+  role = "dialog",
+  describedBy,
+  isTopLayer = false
 }: BottomSheetProps): ReactElement | null {
   const { t } = useTranslation();
 
@@ -28,6 +37,7 @@ export default function BottomSheet({
   const resolvedClassName = [
     styles["bottom-sheet"],
     browserOpen && styles["bottom-sheet--browser-open"],
+    isTopLayer && styles["bottom-sheet--top"],
     className
   ]
     .filter(Boolean)
@@ -37,11 +47,11 @@ export default function BottomSheet({
     <>
       <button
         aria-label={t("sheet.close")}
-        className={styles["bottom-sheet-backdrop"]}
+        className={[styles["bottom-sheet-backdrop"], isTopLayer && styles["bottom-sheet-backdrop--top"]].filter(Boolean).join(" ")}
         type="button"
         onClick={onClose}
       />
-      <div aria-label={title} aria-modal="true" className={resolvedClassName} role="dialog">
+      <div aria-describedby={describedBy} aria-label={title} aria-modal="true" className={resolvedClassName} role={role}>
         <div className={styles["bottom-sheet-handle"]} />
         <div className={styles["bottom-sheet-title"]}>{title}</div>
         {children}

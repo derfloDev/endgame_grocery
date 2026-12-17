@@ -1,7 +1,8 @@
 import { leaveList } from "../api/sharing";
 
 interface LeaveSharedListOptions {
-  confirmMessage: string;
+  /** Asks the user (a confirmation sheet); resolves true to go ahead. */
+  confirm: () => Promise<boolean>;
   listId: string;
   token: string;
   onError: (error: unknown) => void;
@@ -9,13 +10,13 @@ interface LeaveSharedListOptions {
 }
 
 export async function leaveSharedList({
-  confirmMessage,
+  confirm,
   listId,
   token,
   onError,
   onSuccess
 }: LeaveSharedListOptions): Promise<void> {
-  if (!window.confirm(confirmMessage)) {
+  if (!(await confirm())) {
     return;
   }
 
