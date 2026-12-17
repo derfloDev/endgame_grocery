@@ -16,7 +16,7 @@
 
 .empty-state-body {
   max-width: 240px;
-  color: var(--text-disabled);
+  color: var(--text-tertiary);
   font-size: 14px;
   line-height: 1.5;
 }

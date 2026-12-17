@@ -43,8 +43,8 @@ export default function ForgotPasswordPage(): ReactElement {
         <h1>{t("auth.resetTitle")}</h1>
         <p>{t("auth.resetBody")}</p>
         <form className={styles["auth-form"]} onSubmit={handleSubmit}>
-          {notice ? <p className="eg-success-banner">{notice}</p> : null}
-          {error ? <p className="eg-error-banner">{error}</p> : null}
+          {notice ? <p className="eg-success-banner" role="status">{notice}</p> : null}
+          {error ? <p className="eg-error-banner" role="alert">{error}</p> : null}
           <div className="eg-field">
             <label htmlFor="forgot-password-email">{t("auth.email")}</label>
             <input

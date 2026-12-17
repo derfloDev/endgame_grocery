@@ -93,11 +93,11 @@ export default function InviteAcceptPage(): ReactElement {
             : t("invite.connecting")}
         </p>
         <div className={styles["auth-form"]}>
-          {error ? <p className="eg-error-banner">{error}</p> : null}
+          {error ? <p className="eg-error-banner" role="alert">{error}</p> : null}
           {wrongAccount && user?.email ? (
             <p>{t("invite.signedInAs", { email: user.email })}</p>
           ) : null}
-          {!error ? <p className="eg-success-banner">{t("invite.opening")}</p> : null}
+          {!error ? <p className="eg-success-banner" role="status">{t("invite.opening")}</p> : null}
           <div className="button-row">
             {wrongAccount ? (
               <button className="eg-btn-secondary" type="button" onClick={logout}>

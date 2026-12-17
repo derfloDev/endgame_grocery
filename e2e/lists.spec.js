@@ -100,7 +100,11 @@ test.describe("shopping lists", () => {
 
   test("keeps overview controls visible without clipping the brand", async ({ page, request }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await setupLoggedInUser(page, request);
+    const { token } = await setupLoggedInUser(page, request);
+    // The sort control only appears once there are at least two lists to sort.
+    await createListByApi(request, token, "Pantry");
+    await createListByApi(request, token, "Party");
+    await page.reload();
 
     for (const width of [320, 900]) {
       await page.setViewportSize({ width, height: 640 });

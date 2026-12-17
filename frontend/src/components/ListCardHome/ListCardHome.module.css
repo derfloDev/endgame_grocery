@@ -43,12 +43,22 @@
 }
 
 .list-card-name {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-1);
   color: var(--text-primary);
   font-size: var(--text-lg);
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.1;
+}
+
+.list-card-summary {
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.list-card-summary:last-child {
+  margin-bottom: 0;
 }
 
 .list-card-menu {

@@ -26,6 +26,14 @@ export default function ListCardHome({ list, onOpen, onRename, onDelete, onLeave
   const [renamingMode, setRenamingMode] = useState(false);
   const [renameValue, setRenameValue] = useState(list.name);
   const changedCount = list.changed_count ?? 0;
+  // Ownership is the default, so an own list nobody else uses carries no chip. Sharing is what the
+  // user needs to know at a glance: who owns a list shared with them, or how many others use theirs.
+  const otherMemberCount = Math.max((list.member_count ?? 1) - 1, 0);
+  const sharingLabel = !list.is_owner
+    ? `${t("common.shared")} · ${list.owner_name ?? t("common.anotherMember")}`
+    : otherMemberCount > 0
+      ? t("listCard.sharedWith", { count: otherMemberCount })
+      : "";
 
   function closeMenu(): void {
     setMenuOpen(false);
@@ -60,12 +68,15 @@ export default function ListCardHome({ list, onOpen, onRename, onDelete, onLeave
       >
         <div className={styles["list-card-info"]}>
           <div className={`eg-orbitron ${styles["list-card-name"]}`}>{list.name}</div>
-          <div className="list-card-chips">
-            <span className={list.is_owner ? "eg-chip-purple" : "eg-chip-cyan"}>
-              {list.is_owner ? t("common.owner") : `${t("common.shared")} · ${list.owner_name}`}
-            </span>
-            {list.is_pending_sync ? <span className="eg-chip-queued">{t("common.queued")}</span> : null}
-          </div>
+          {typeof list.open_count === "number" ? (
+            <p className={styles["list-card-summary"]}>{t("listCard.openCount", { count: list.open_count })}</p>
+          ) : null}
+          {sharingLabel || list.is_pending_sync ? (
+            <div className="list-card-chips">
+              {sharingLabel ? <span className="eg-chip-cyan">{sharingLabel}</span> : null}
+              {list.is_pending_sync ? <span className="eg-chip-queued">{t("common.queued")}</span> : null}
+            </div>
+          ) : null}
         </div>
         {changedCount > 0 ? (
           <span

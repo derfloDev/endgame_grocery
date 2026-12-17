@@ -56,8 +56,8 @@ export default function ShareListSheet({
 
       {shareError || shareNotice ? (
         <div className={styles["share-list-sheet-feedback"]} data-testid="share-list-sheet-feedback">
-          {shareError ? <div className="detail-banner eg-error-banner">{shareError}</div> : null}
-          {shareNotice ? <div className="detail-banner eg-success-banner">{shareNotice}</div> : null}
+          {shareError ? <div className="detail-banner eg-error-banner" role="alert">{shareError}</div> : null}
+          {shareNotice ? <div className="detail-banner eg-success-banner" role="status">{shareNotice}</div> : null}
         </div>
       ) : null}
 

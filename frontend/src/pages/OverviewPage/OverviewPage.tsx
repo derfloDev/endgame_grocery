@@ -213,7 +213,8 @@ export default function OverviewPage(): ReactElement {
 
       await updateLists((currentLists) => [
         ...currentLists,
-        result?.queued ? temporaryList : (result.list as OverviewList)
+        // A new list starts empty and unshared; the server's create answer carries no counts.
+        result?.queued ? temporaryList : { open_count: 0, member_count: 1, ...(result.list as OverviewList) }
       ]);
     } catch (submitError) {
       setError(submitError);
@@ -291,21 +292,23 @@ export default function OverviewPage(): ReactElement {
             </button>
           </div>
         </div>
-        <div className={styles["overview-sort-row"]}>
-          <label className="visually-hidden" htmlFor="overview-sort">
-            {t("overview.sortLabel")}
-          </label>
-          <select
-            id="overview-sort"
-            className={styles["overview-sort-select"]}
-            value={sortMode}
-            onChange={(event) => handleSortChange(event.target.value as OverviewSortMode)}
-          >
-            <option value="created_asc">{t("overview.sortCreatedAsc")}</option>
-            <option value="name_asc">{t("overview.sortNameAsc")}</option>
-            <option value="activity_desc">{t("overview.sortActivityDesc")}</option>
-          </select>
-        </div>
+        {lists.length > 1 ? (
+          <div className={styles["overview-sort-row"]}>
+            <label className="visually-hidden" htmlFor="overview-sort">
+              {t("overview.sortLabel")}
+            </label>
+            <select
+              id="overview-sort"
+              className={styles["overview-sort-select"]}
+              value={sortMode}
+              onChange={(event) => handleSortChange(event.target.value as OverviewSortMode)}
+            >
+              <option value="created_asc">{t("overview.sortCreatedAsc")}</option>
+              <option value="name_asc">{t("overview.sortNameAsc")}</option>
+              <option value="activity_desc">{t("overview.sortActivityDesc")}</option>
+            </select>
+          </div>
+        ) : null}
       </div>
 
       <div className={styles["overview-content"]}>

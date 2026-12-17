@@ -130,7 +130,7 @@ describe("AddItemSheet", () => {
 
     fireEvent.change(screen.getByLabelText("Add item"), { target: { value: "Milch" } });
 
-    expect(screen.getByRole("button", { name: "Mehr anzeigen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change icon" })).toBeTruthy();
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
@@ -138,10 +138,28 @@ describe("AddItemSheet", () => {
     expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "", { kind: "keep" });
   }, 20000);
 
+  it("names the icon browser toggle after what it does and reports whether it is open", async () => {
+    render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
+
+    const toggleButton = screen.getByRole("button", { name: "Change icon" });
+    expect(toggleButton.getAttribute("aria-expanded")).toBe("false");
+    expect(toggleButton.getAttribute("aria-controls")).toBe(screen.getByTestId("add-item-icon-browser").id);
+
+    await userEvent.click(toggleButton);
+
+    expect(screen.getByRole("button", { name: "Hide icons" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("gives the icon browser toggle a touch target of at least 44px", () => {
+    const toggleRule = cssSource.match(/\.add-item-more-btn\s*\{[^}]*\}/s)?.[0] ?? "";
+
+    expect(toggleRule).toMatch(/min-height:\s*44px;/);
+  });
+
   it("styles the icon browser toggle as an inline text link", () => {
     render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={vi.fn()} />);
 
-    const toggleButton = screen.getByRole("button", { name: "Mehr anzeigen" });
+    const toggleButton = screen.getByRole("button", { name: "Change icon" });
     const toggleRule = cssSource.match(/\.add-item-more-btn\s*\{[^}]*\}/s)?.[0] ?? "";
     const toggleInteractionRule =
       cssSource.match(/\.add-item-more-btn:hover,\s*\.add-item-more-btn:focus-visible\s*\{[^}]*\}/s)?.[0] ??
@@ -172,7 +190,7 @@ describe("AddItemSheet", () => {
     await userEvent.click(screen.getByRole("button", { name: "Choose Leaf" }));
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Mehr anzeigen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
     expect(screen.getByRole("dialog", { name: "Add Item" }).className).toContain("bottom-sheet--browser-open");
     expect(screen.queryByRole("dialog", { name: "Choose Icon" })).toBeNull();
     expect(screen.getByLabelText("Add item")).toBeTruthy();
@@ -188,7 +206,7 @@ describe("AddItemSheet", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(iconSearchInput);
     });
-    expect(screen.getByRole("button", { name: "Weniger anzeigen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hide icons" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Zurück" })).toBeNull();
     expect(screen.getAllByTestId("add-item-icon-browser-grid")).toHaveLength(1);
 
@@ -203,7 +221,7 @@ describe("AddItemSheet", () => {
     expect(iconBrowser.className).not.toContain("add-item-icon-browser--open");
     expect(iconBrowser.getAttribute("aria-hidden")).toBe("true");
     expect(iconBrowser.getAttribute("inert")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Mehr anzeigen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change icon" })).toBeTruthy();
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
@@ -255,13 +273,13 @@ describe("AddItemSheet", () => {
     expect(container.querySelector("[data-testid='add-item-icon-preview'] svg")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save Item" })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Mehr anzeigen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
     expect((screen.getByLabelText("Edit item") as HTMLInputElement).value).toBe("Milch");
     expect(screen.getByRole("button", { name: "Save Item" })).toBeTruthy();
     const iconBrowser = screen.getByTestId("add-item-icon-browser");
     const iconSearchInput = screen.getByLabelText("Search icons");
     expect(iconBrowser.className).toContain("add-item-icon-browser--open");
-    expect(screen.getByRole("button", { name: "Weniger anzeigen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hide icons" })).toBeTruthy();
     await waitFor(() => {
       expect(document.activeElement).toBe(iconSearchInput);
     });
@@ -333,7 +351,7 @@ describe("AddItemSheet", () => {
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Mehr anzeigen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
     fireEvent.change(screen.getByLabelText("Search icons"), { target: { value: "banana" } });
     await userEvent.click(screen.getByRole("button", { name: "Browse Banana" }));
     fireEvent.change(screen.getByLabelText("Edit item"), { target: { value: "Milch" } });
@@ -418,7 +436,7 @@ describe("AddItemSheet", () => {
     const inputAnchor = requireElement(container.querySelector<HTMLElement>(".eg-input-anchor"));
     expect(within(inputAnchor).getByRole("listbox", { name: "Autocomplete suggestions" })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Mehr anzeigen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
 
     expect(screen.queryByRole("listbox", { name: "Autocomplete suggestions" })).toBeNull();
   });

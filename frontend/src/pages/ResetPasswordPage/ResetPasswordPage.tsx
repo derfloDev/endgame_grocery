@@ -14,16 +14,11 @@ export default function ResetPasswordPage(): ReactElement {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
   const [password, setPassword] = useState<string>("");
-  const [error, setError] = useState<string>(token ? "" : t("auth.resetTokenRequired"));
+  const [error, setError] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-
-    if (!token) {
-      setError(t("auth.resetTokenRequired"));
-      return;
-    }
 
     setError("");
 
@@ -60,33 +55,48 @@ export default function ResetPasswordPage(): ReactElement {
           </div>
         </div>
         <h1>{t("auth.choosePassword")}</h1>
-        <p>{t("auth.choosePasswordBody")}</p>
-        <form className={styles["auth-form"]} onSubmit={handleSubmit}>
-          {error ? <p className="eg-error-banner">{error}</p> : null}
-          <div className="eg-field">
-            <label htmlFor="reset-password-next">{t("auth.newPassword")}</label>
-            <input
-              id="reset-password-next"
-              aria-describedby="reset-password-hint"
-              autoComplete="new-password"
-              className="eg-input"
-              name="password"
-              required
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <p className={styles["password-hint"]} id="reset-password-hint">{t("auth.passwordHint")}</p>
+        {token ? <p>{t("auth.choosePasswordBody")}</p> : null}
+        {/* Without a token the form can never succeed, so the page offers the way to a working link. */}
+        {!token ? (
+          <div className={styles["auth-form"]}>
+            <p className="eg-error-banner" role="alert">{t("auth.resetTokenRequired")}</p>
+            <div className="button-row">
+              <Link className="eg-btn-primary" to="/forgot-password">
+                {t("auth.requestNewLink")}
+              </Link>
+              <Link className="eg-link" to="/login">
+                {t("auth.backToLogin")}
+              </Link>
+            </div>
           </div>
-          <div className="button-row">
-            <button className="eg-btn-primary" disabled={isSubmitting} type="submit">
-              {isSubmitting ? t("auth.updating") : t("auth.updatePassword")}
-            </button>
-            <Link className="eg-link" to="/login">
-              {t("auth.backToLogin")}
-            </Link>
-          </div>
-        </form>
+        ) : (
+          <form className={styles["auth-form"]} onSubmit={handleSubmit}>
+            {error ? <p className="eg-error-banner" role="alert">{error}</p> : null}
+            <div className="eg-field">
+              <label htmlFor="reset-password-next">{t("auth.newPassword")}</label>
+              <input
+                id="reset-password-next"
+                aria-describedby="reset-password-hint"
+                autoComplete="new-password"
+                className="eg-input"
+                name="password"
+                required
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <p className={styles["password-hint"]} id="reset-password-hint">{t("auth.passwordHint")}</p>
+            </div>
+            <div className="button-row">
+              <button className="eg-btn-primary" disabled={isSubmitting} type="submit">
+                {isSubmitting ? t("auth.updating") : t("auth.updatePassword")}
+              </button>
+              <Link className="eg-link" to="/login">
+                {t("auth.backToLogin")}
+              </Link>
+            </div>
+          </form>
+        )}
       </section>
     </main>
   );

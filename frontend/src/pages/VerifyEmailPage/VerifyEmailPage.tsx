@@ -110,8 +110,8 @@ export default function VerifyEmailPage(): ReactElement {
         <h1>{verificationToken && !error ? t("auth.verifying") : t("auth.checkInbox")}</h1>
         <p>{t("auth.verifyBody")}</p>
         <div className={styles["auth-form"]}>
-          {error ? <p className="eg-error-banner">{getErrorMessage(error, t)}</p> : null}
-          {notice ? <p className="eg-success-banner">{notice}</p> : null}
+          {error ? <p className="eg-error-banner" role="alert">{getErrorMessage(error, t)}</p> : null}
+          {notice ? <p className="eg-success-banner" role="status">{notice}</p> : null}
           <div className="eg-field">
             <label htmlFor="verify-email-address">{t("auth.email")}</label>
             <input

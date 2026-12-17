@@ -72,6 +72,12 @@ describe("InfoSheet", () => {
     );
   });
 
+  it("renders the donate link without a remote image, so it never shows as broken offline", () => {
+    render(<InfoSheet open onClose={() => {}} />);
+
+    expect(screen.getByRole("link", { name: "Buy Me a Coffee" }).querySelector("img")).toBeNull();
+  });
+
   it("renders the user identity block before the logout action", () => {
     render(<InfoSheet open onClose={() => {}} />);
 

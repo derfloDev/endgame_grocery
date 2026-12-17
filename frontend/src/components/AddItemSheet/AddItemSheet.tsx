@@ -78,6 +78,7 @@ export default function AddItemSheet({
   const textInputId = isEditMode ? "edit-item-sheet-text" : "add-item-sheet-text";
   const detailsInputId = isEditMode ? "edit-item-sheet-details" : "add-item-sheet-details";
   const iconSearchInputId = isEditMode ? "edit-item-icon-browser-search" : "add-item-icon-browser-search";
+  const iconBrowserId = isEditMode ? "edit-item-icon-browser" : "add-item-icon-browser";
   const sheetTitle = isEditMode ? t("item.editTitle") : t("item.addTitle");
   const inputLabel = isEditMode ? t("item.editLabel") : t("item.addLabel");
   const submitLabel = isEditMode ? t("item.saveItem") : t("item.addTitle");
@@ -334,6 +335,8 @@ export default function AddItemSheet({
           )}
         >
           <button
+            aria-controls={iconBrowserId}
+            aria-expanded={showIconBrowser}
             className={styles["add-item-more-btn"]}
             type="button"
             onClick={() => setShowIconBrowser((currentValue) => !currentValue)}
@@ -349,6 +352,7 @@ export default function AddItemSheet({
               showIconBrowser && styles["add-item-icon-browser--browser-open"]
             )}
             data-testid="add-item-icon-browser"
+            id={iconBrowserId}
             inert={!showIconBrowser || undefined}
           >
             <div

@@ -231,6 +231,15 @@ describe("OverviewPage sorting", () => {
     await screen.findByText("Apples");
     expect(getRenderedListNames()).toEqual(["Apples", "Bananas"]);
   });
+
+  it("hides the sort control while there is nothing to sort", async () => {
+    fetchListsMock.mockResolvedValue({ lists: [{ id: "list-a", name: "Apples", is_owner: true }] });
+
+    renderOverviewPage();
+
+    await screen.findByText("Apples");
+    expect(screen.queryByRole("combobox", { name: "Sort lists" })).toBeNull();
+  });
 });
 
 describe("OverviewPage cache-first loading", () => {

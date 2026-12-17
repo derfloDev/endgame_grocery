@@ -204,8 +204,15 @@ export default function InfoSheet({ open, onClose }: InfoSheetProps): ReactEleme
           </a>
         </div>
         <div className={styles["info-sheet-donate"]}>
-          <a href="https://www.buymeacoffee.com/derflodev" target="_blank" rel="noopener noreferrer">
-            <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt={t("settings.donate")} />
+          {/* A local text button: a remote badge image would show as broken offline and cost a third-party request. */}
+          <a
+            className={styles["info-sheet-donate-link"]}
+            href="https://www.buymeacoffee.com/derflodev"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            <span aria-hidden="true">☕</span>
+            {t("settings.donate")}
           </a>
         </div>
       </div>

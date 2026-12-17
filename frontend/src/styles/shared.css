@@ -55,6 +55,8 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  /* Buttons may be rendered as links (for example "Request a new link"). */
+  text-decoration: none;
   transition:
     transform var(--duration-micro),
     box-shadow var(--duration-micro),
@@ -194,7 +196,7 @@
 .eg-chip-queued {
   border: 1px solid rgba(61, 68, 112, 0.5);
   background: rgba(61, 68, 112, 0.4);
-  color: var(--text-disabled);
+  color: var(--text-tertiary);
 }
 
 .eg-chip-member-initial {
@@ -359,7 +361,7 @@
 }
 
 .entry-text-done {
-  color: var(--text-disabled);
+  color: var(--text-tertiary);
   text-decoration: line-through;
 }
 

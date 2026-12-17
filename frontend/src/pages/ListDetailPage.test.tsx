@@ -1348,6 +1348,33 @@ describe("ListDetailPage optimistic updates", () => {
     expect(await screen.findByRole("searchbox", { name: "Search items…" })).toBeTruthy();
   });
 
+  it("names the owner of a list shared with the user", async () => {
+    mockListDetailData({ entries: [] });
+
+    renderListDetailPage();
+
+    expect(await screen.findByText("Shared · Demo User")).toBeTruthy();
+  });
+
+  it("shows no ownership chip on the user's own list", async () => {
+    mockListDetailData({ entries: [] });
+    fetchListMock.mockResolvedValue({ list: { id: "list-1", name: "Weekly groceries", is_owner: true } as List });
+
+    renderListDetailPage();
+
+    expect(await screen.findByText("All clear")).toBeTruthy();
+    expect(screen.queryByText("Owner")).toBeNull();
+  });
+
+  it("hides the search field while the list has no open entries", async () => {
+    mockListDetailData({ entries: [] });
+
+    renderListDetailPage();
+
+    expect(await screen.findByText("All clear")).toBeTruthy();
+    expect(screen.queryByRole("searchbox", { name: "Search items…" })).toBeNull();
+  });
+
   it("filters open entries by name case-insensitively", async () => {
     mockListDetailData({
       entries: [

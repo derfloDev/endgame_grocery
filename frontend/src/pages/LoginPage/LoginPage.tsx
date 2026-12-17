@@ -73,9 +73,9 @@ export default function LoginPage(): ReactElement {
         <h1>{t("auth.welcomeBack")}</h1>
         <p>{t("auth.signIn")}</p>
         <form className={styles["auth-form"]} onSubmit={handleSubmit}>
-          {sessionExpired ? <p className="eg-success-banner">{t("auth.sessionExpired")}</p> : null}
-          {successMessage ? <p className="eg-success-banner">{successMessage}</p> : null}
-          {error ? <p className="eg-error-banner">{error}</p> : null}
+          {sessionExpired ? <p className="eg-success-banner" role="status">{t("auth.sessionExpired")}</p> : null}
+          {successMessage ? <p className="eg-success-banner" role="status">{successMessage}</p> : null}
+          {error ? <p className="eg-error-banner" role="alert">{error}</p> : null}
           <div className="eg-field">
             <label htmlFor="login-email">{t("auth.email")}</label>
             <input

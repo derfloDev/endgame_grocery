@@ -86,7 +86,7 @@ export default function RegisterPage(): ReactElement {
             : t("auth.createGeneric")}
         </p>
         <form className={styles["auth-form"]} onSubmit={handleSubmit}>
-          {error ? <p className="eg-error-banner">{error}</p> : null}
+          {error ? <p className="eg-error-banner" role="alert">{error}</p> : null}
           <div className="eg-field">
             <label htmlFor="register-display-name">{t("auth.displayName")}</label>
             <input
