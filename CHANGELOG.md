@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.12.0](https://github.com/derfloDev/endgame_grocery/compare/v1.11.1...v1.12.0) (2026-12-17)
+
+
+### Features
+
+* **entries:** add a photo to an item from the camera, gallery or clipboard and view it full screen ([2a56c7a](https://github.com/derfloDev/endgame_grocery/commit/2a56c7ac7a03f55df0a61819b608414d5b28924c))
+* **entries:** attach a photo to an item and share photos from Android into a list ([026ba08](https://github.com/derfloDev/endgame_grocery/commit/026ba086ccdf2825775eb4f27af51114855af676))
+* **entries:** store one photo per list entry and keep it when re-adding from recently used ([01855c7](https://github.com/derfloDev/endgame_grocery/commit/01855c73992248827ce4c7795113d23913543d05))
+* **pwa:** share a photo from another Android app straight into a list ([4bc5518](https://github.com/derfloDev/endgame_grocery/commit/4bc55189c8a470a02f2e60363a36d7cd6936046b))
+
+
+### Bug Fixes
+
+* **pwa:** open the share page instead of an error when a large photo is shared before the app is ready ([b3e61fb](https://github.com/derfloDev/endgame_grocery/commit/b3e61fb2a35420bf4acd921629974b88b8fa8941))
+
+
+### Miscellaneous Chores
+
+* **ai:** close cycle ([a613cfa](https://github.com/derfloDev/endgame_grocery/commit/a613cfaea0c32a3ac82171b16ace95cdb720349a))
+
 ## [1.11.1](https://github.com/derfloDev/endgame_grocery/compare/v1.10.1...v1.11.1) (2026-10-15)
 
 
