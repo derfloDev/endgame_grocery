@@ -228,3 +228,12 @@ Each entry uses this exact structure. Omit fields marked as role-specific when t
 | Next Role | none |
 
 ---
+
+### Cycle closed — v1.12.0 — 2026-12-17T16:17:03Z
+
+| Field | Value |
+|-------|-------|
+| Summary | All tasks done; cycle closed |
+| Version | v1.12.0 |
+
+---
