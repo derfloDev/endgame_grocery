@@ -271,7 +271,7 @@
   "detail.notificationsPending": "Updating notifications…",
   "shareTarget.title": "Save shared image",
   "shareTarget.emptyTitle": "No shared image found.",
-  "shareTarget.emptyBody": "Share a photo from another app with Endgame Grocery to add it to a list.",
+  "shareTarget.emptyBody": "Share a photo from another app with Endgame Grocery to add it to a list. If you just shared a photo, please share it again.",
   "shareTarget.emptyAction": "Go to overview",
   "shareTarget.previewAlt": "Shared image",
   "shareTarget.previewHint": "Shrunk and saved without location data.",

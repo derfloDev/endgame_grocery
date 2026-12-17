@@ -204,3 +204,9 @@ Reviewed: 2026-12-17
 
 #### Verdict
 `PASS_WITH_NOTES` (finding 2 documented, nginx change proposed for approval)
+
+### Follow-up after cycle close (finding 2, approved by the user)
+
+- `location = /share-target` now sets `client_max_body_size 0;`. The body-limit test in `backend/src/nginxCaching.test.js` excludes that location, as proposed in round 2, and the share-target test asserts the directive and that the location does not proxy.
+- Checked against a real nginx 1.24 with the repository config: a 5 MB multipart POST to `/share-target` gets `303` with `Location: /share`, `Cache-Control: no-store` and the security headers (without the line: `413`); a 5 MB POST to a static path still gets `413`; no request body is kept in the temp directory.
+- The `/share` empty state now asks to share the photo again (EN/DE), because the photo cannot be kept in that case.

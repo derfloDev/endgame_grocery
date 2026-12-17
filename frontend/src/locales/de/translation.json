@@ -271,7 +271,7 @@
   "detail.notificationsPending": "Benachrichtigungen werden aktualisiert…",
   "shareTarget.title": "Geteiltes Bild speichern",
   "shareTarget.emptyTitle": "Kein geteiltes Bild gefunden.",
-  "shareTarget.emptyBody": "Teile ein Foto aus einer anderen App mit Endgame Grocery, um es zu einer Liste hinzuzufügen.",
+  "shareTarget.emptyBody": "Teile ein Foto aus einer anderen App mit Endgame Grocery, um es zu einer Liste hinzuzufügen. Wenn du gerade ein Foto geteilt hast, teile es bitte noch einmal.",
   "shareTarget.emptyAction": "Zur Übersicht",
   "shareTarget.previewAlt": "Geteiltes Bild",
   "shareTarget.previewHint": "Verkleinert und ohne Standortdaten gespeichert.",

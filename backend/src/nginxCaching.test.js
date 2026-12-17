@@ -86,7 +86,11 @@ describe("nginx request bodies", () => {
   });
 
   it("does not raise the body limit for the static app", () => {
-    assert.doesNotMatch(serverScopes().server.replace(/location \/api\/ \{[^}]*\}/, ""), /client_max_body_size/);
+    // /share-target only lifts the limit to answer with its redirect (see the share target tests).
+    const elsewhere = serverScopes().server
+      .replace(/location \/api\/ \{[^}]*\}/, "")
+      .replace(/location = \/share-target \{[^}]*\}/, "");
+    assert.doesNotMatch(elsewhere, /client_max_body_size/);
   });
 });
 
@@ -97,6 +101,10 @@ describe("nginx share target fallback", () => {
     assert.match(body, /^\s*return 303 \/share;$/m);
     // nginx only sees plain HTTP behind the TLS proxy; an absolute Location would say http://.
     assert.match(body, /^\s*absolute_redirect off;$/m);
+    // nginx checks the body size before `return` runs; a large camera photo must still get the
+    // redirect. The body is discarded, never stored or proxied.
+    assert.match(body, /^\s*client_max_body_size 0;$/m);
+    assert.doesNotMatch(body, /proxy_pass/);
     assert.equal(cacheControl(body), "no-store");
     assert.match(body, /include \/etc\/nginx\/security-headers\.conf;/);
   });

@@ -100,6 +100,8 @@ describe("SharePage", () => {
     renderSharePage();
 
     expect(await screen.findByText("No shared image found.")).toBeTruthy();
+    // The photo is lost when the share reached the server before the service worker was active.
+    expect(screen.getByText(/If you just shared a photo, please share it again\./)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Go to overview" }));
     expect(await screen.findByText("overview page")).toBeTruthy();
   });
