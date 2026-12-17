@@ -13,9 +13,9 @@ import deTranslations from "../locales/de/translation.json";
 import { createEntry, fetchEntries, updateEntry } from "../api/entries";
 import { deleteFromHistory, fetchRecentlyUsed } from "../api/history";
 import { ApiError } from "../api/errors";
-import { fetchList, fetchLists, markListViewed } from "../api/lists";
+import { LISTS_CACHE_KEY, deleteList, fetchList, fetchLists, markListViewed } from "../api/lists";
 import { fetchListMembers, leaveList } from "../api/sharing";
-import { listOfflineMutations, writeCachedResource } from "../api/offlineStore";
+import { listOfflineMutations, readCachedResource, writeCachedResource } from "../api/offlineStore";
 import { useListEvents } from "../hooks/useListEvents";
 import ListDetailPage from "./ListDetailPage/ListDetailPage";
 import { useListDetailData } from "./ListDetailPage/useListDetailData";
@@ -71,6 +71,7 @@ vi.mock("../api/history", () => ({
 
 vi.mock("../api/lists", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/lists")>()),
+  deleteList: vi.fn(),
   fetchList: vi.fn(),
   fetchLists: vi.fn(),
   markListViewed: vi.fn(),
@@ -125,6 +126,7 @@ const deleteFromHistoryMock = vi.mocked(deleteFromHistory);
 const fetchEntriesMock = vi.mocked(fetchEntries);
 const fetchRecentlyUsedMock = vi.mocked(fetchRecentlyUsed);
 const fetchListMock = vi.mocked(fetchList);
+const deleteListMock = vi.mocked(deleteList);
 const fetchListsMock = vi.mocked(fetchLists);
 const markListViewedMock = vi.mocked(markListViewed);
 const fetchListMembersMock = vi.mocked(fetchListMembers);
@@ -1348,6 +1350,33 @@ describe("ListDetailPage optimistic updates", () => {
     expect(await screen.findByRole("searchbox", { name: "Search items…" })).toBeTruthy();
   });
 
+  it("names the owner of a list shared with the user", async () => {
+    mockListDetailData({ entries: [] });
+
+    renderListDetailPage();
+
+    expect(await screen.findByText("Shared · Demo User")).toBeTruthy();
+  });
+
+  it("shows no ownership chip on the user's own list", async () => {
+    mockListDetailData({ entries: [] });
+    fetchListMock.mockResolvedValue({ list: { id: "list-1", name: "Weekly groceries", is_owner: true } as List });
+
+    renderListDetailPage();
+
+    expect(await screen.findByText("All clear")).toBeTruthy();
+    expect(screen.queryByText("Owner")).toBeNull();
+  });
+
+  it("hides the search field while the list has no open entries", async () => {
+    mockListDetailData({ entries: [] });
+
+    renderListDetailPage();
+
+    expect(await screen.findByText("All clear")).toBeTruthy();
+    expect(screen.queryByRole("searchbox", { name: "Search items…" })).toBeNull();
+  });
+
   it("filters open entries by name case-insensitively", async () => {
     mockListDetailData({
       entries: [
@@ -1538,19 +1567,66 @@ describe("ListDetailPage optimistic updates", () => {
   it("lets a shared member confirm leaving and returns to the overview", async () => {
     mockListDetailData();
     leaveListMock.mockResolvedValue(null);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     renderListDetailPage();
 
     await screen.findByText("Weekly groceries");
     await userEvent.click(screen.getByRole("button", { name: "List options" }));
     await userEvent.click(screen.getByRole("button", { name: /Leave list/ }));
+    const question = await screen.findByRole("alertdialog", { name: "Leave this shared list?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Leave list" }));
 
     await waitFor(() => {
       expect(leaveListMock).toHaveBeenCalledWith("list-1", "test-token");
       expect(screen.getByText("Overview landing")).toBeTruthy();
     });
-    expect(window.confirm).toHaveBeenCalledWith("Leave this shared list?");
+  });
+});
+
+describe("ListDetailPage delete from list options", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    cleanup();
+    vi.mocked(readCachedResource).mockImplementation(async () => null);
+  });
+
+  function mockOwnList() {
+    mockListDetailData();
+    fetchListMock.mockResolvedValue({ list: { id: "list-1", name: "Weekly groceries", is_owner: true } as List });
+  }
+
+  it("deletes the list after confirmation, drops it from the cached overview and returns there", async () => {
+    mockOwnList();
+    deleteListMock.mockResolvedValue({} as Awaited<ReturnType<typeof deleteList>>);
+    vi.mocked(readCachedResource).mockResolvedValue({ lists: [{ id: "list-1" }, { id: "list-2" }] });
+
+    renderListDetailPage();
+
+    await screen.findByText("Weekly groceries");
+    await userEvent.click(screen.getByRole("button", { name: "List options" }));
+    await userEvent.click(screen.getByRole("button", { name: /Delete list/ }));
+    const question = await screen.findByRole("alertdialog", { name: "Delete this list?" });
+    expect(question.textContent).toContain("“Weekly groceries”");
+    await userEvent.click(within(question).getByRole("button", { name: "Delete list" }));
+
+    expect(await screen.findByRole("status")).toHaveProperty("textContent", "This list was deleted.");
+    expect(deleteListMock).toHaveBeenCalledWith("test-token", "list-1");
+    expect(writeCachedResourceMock).toHaveBeenCalledWith(LISTS_CACHE_KEY, { lists: [{ id: "list-2" }] });
+  });
+
+  it("keeps the list when deleting is cancelled", async () => {
+    mockOwnList();
+
+    renderListDetailPage();
+
+    await screen.findByText("Weekly groceries");
+    await userEvent.click(screen.getByRole("button", { name: "List options" }));
+    await userEvent.click(screen.getByRole("button", { name: /Delete list/ }));
+    const question = await screen.findByRole("alertdialog", { name: "Delete this list?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+
+    expect(deleteListMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("Overview landing")).toBeNull();
   });
 });
 

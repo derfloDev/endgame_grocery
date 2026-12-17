@@ -237,3 +237,12 @@ Each entry uses this exact structure. Omit fields marked as role-specific when t
 | Version | v1.12.0 |
 
 ---
+
+### Cycle closed — v1.13.0 — 2026-12-17T18:31:35Z
+
+| Field | Value |
+|-------|-------|
+| Summary | UX audit fixes (list cards, accessibility, list options, confirmation sheets, offline banner, contrast, sheet buttons, login layout); cycle closed |
+| Version | v1.13.0 |
+
+---

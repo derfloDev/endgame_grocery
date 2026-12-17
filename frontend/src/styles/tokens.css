@@ -5,6 +5,8 @@
 
   --neon-purple: #8B2BE2;
   --neon-violet: #A855F7;
+  /* Violet for text (chips, ghost buttons, text links): --neon-violet is too dark for small text. */
+  --text-accent: #B57BFA;
   --neon-cyan: #00E5FF;
   --neon-blue: #3B82F6;
 
@@ -18,6 +20,9 @@
 
   --text-primary: #F0F0FF;
   --text-secondary: #8E9AC8;
+  /* Muted text that still carries information: at least 4.5:1 on every background token (WCAG AA). */
+  --text-tertiary: #7A86B8;
+  /* Only for disabled controls, which WCAG exempts from contrast requirements. */
   --text-disabled: #3D4470;
 
   --gradient-brand: linear-gradient(135deg, #8B2BE2 0%, #6366F1 45%, #00E5FF 100%);

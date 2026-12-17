@@ -23,6 +23,10 @@ export interface List {
   owner_name?: string;
   is_owner?: boolean;
   changed_count?: number;
+  /** Open entries; absent on lists created offline that have not synced yet. */
+  open_count?: number;
+  /** People with access, the owner included. */
+  member_count?: number;
   created_at?: string;
   last_activity?: string;
   /** Set on lists created offline that are still waiting to sync. */

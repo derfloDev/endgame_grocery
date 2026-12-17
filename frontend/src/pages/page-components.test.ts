@@ -55,7 +55,7 @@ describe("page CSS module layout", () => {
 
     expect(pageSource).toContain('className={styles["overview-brand-left"]}');
     expect(pageSource).toContain('className={styles["overview-sort-row"]}');
-    expect(pageSource).toMatch(/styles\["overview-actions"\][\s\S]*overview-logo[\s\S]*settings\.open[\s\S]*<\/div>\s*<\/div>\s*<div className={styles\["overview-sort-row"\]}>/);
+    expect(pageSource).toMatch(/styles\["overview-actions"\][\s\S]*overview-logo[\s\S]*settings\.open[\s\S]*<\/div>\s*<\/div>\s*\{lists\.length > 1 \? \(\s*<div className={styles\["overview-sort-row"\]}>/);
     expect(cssSource).toMatch(/\.overview-brand-left\s*{[^}]*min-width:\s*0;[^}]*flex-shrink:\s*1;/s);
     expect(cssSource).toMatch(/\.overview-actions\s*{[^}]*flex-shrink:\s*0;/s);
     expect(cssSource).toMatch(/\.overview-sort-row\s*{[^}]*display:\s*flex;[^}]*justify-content:\s*flex-end;[^}]*margin-bottom:\s*12px;/s);

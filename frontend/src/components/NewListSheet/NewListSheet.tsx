@@ -48,7 +48,7 @@ export default function NewListSheet({ open, onAdd, onClose }: NewListSheetProps
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <div className="button-row">
+        <div className="sheet-actions">
           <button className="eg-btn-ghost" type="button" onClick={onClose}>
             {t("common.cancel")}
           </button>

@@ -97,10 +97,12 @@
 
 .add-item-more-btn {
   width: fit-content;
+  /* The text link stays compact, but the tap target meets the 44px touch size. */
+  min-height: 44px;
   padding: 0.15rem 0;
   border: 0;
   background: none;
-  color: var(--neon-violet);
+  color: var(--text-accent);
   font: inherit;
   font-size: 0.9rem;
   cursor: pointer;

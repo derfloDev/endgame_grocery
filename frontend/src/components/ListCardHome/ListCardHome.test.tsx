@@ -61,4 +61,45 @@ describe("ListCardHome", () => {
 
     expect(onLeave).toHaveBeenCalledOnce();
   });
+
+  it("summarizes how many items are still open", () => {
+    render(<ListCardHome list={{ id: "list-1", name: "Weekly groceries", is_owner: true, open_count: 6 }} />);
+
+    expect(screen.getByText("6 open items")).toBeTruthy();
+  });
+
+  it("says when nothing is left to buy", () => {
+    render(<ListCardHome list={{ id: "list-1", name: "Weekly groceries", is_owner: true, open_count: 0 }} />);
+
+    expect(screen.getByText("Nothing left to buy")).toBeTruthy();
+  });
+
+  it("omits the open summary for a list without counts (created offline)", () => {
+    render(<ListCardHome list={{ id: "temp-list-1", name: "Weekly groceries", is_owner: true }} />);
+
+    expect(screen.queryByText(/open item|Nothing left/)).toBeNull();
+  });
+
+  it("shows no ownership chip on an own list that nobody else uses", () => {
+    render(
+      <ListCardHome list={{ id: "list-1", name: "Weekly groceries", is_owner: true, member_count: 1, open_count: 2 }} />
+    );
+
+    expect(screen.queryByText("Owner")).toBeNull();
+    expect(screen.queryByText(/Shared/)).toBeNull();
+  });
+
+  it("tells the owner how many people the list is shared with", () => {
+    render(
+      <ListCardHome list={{ id: "list-1", name: "Weekly groceries", is_owner: true, member_count: 3, open_count: 2 }} />
+    );
+
+    expect(screen.getByText("Shared with 2 people").className).toContain("eg-chip-cyan");
+  });
+
+  it("names the owner on a list shared with the user", () => {
+    render(<ListCardHome list={{ id: "list-1", name: "Weekly groceries", is_owner: false, owner_name: "Alex" }} />);
+
+    expect(screen.getByText("Shared · Alex")).toBeTruthy();
+  });
 });

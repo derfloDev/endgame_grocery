@@ -1,0 +1,6 @@
+.confirm-sheet-message {
+  margin: 0 0 var(--space-5);
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}

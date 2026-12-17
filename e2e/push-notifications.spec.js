@@ -113,6 +113,11 @@ async function fixtures(context, permission = "granted") {
   });
   return state;
 }
+// The notifications toggle and its errors live in the list options sheet.
+async function openListOptions(page) {
+  await page.getByRole("button", { name: "List options", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "List Options" })).toBeVisible();
+}
 async function activeWorker(page) {
   await expect.poll(() => page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
@@ -126,6 +131,7 @@ test("production worker activates, opt-in saves once, and cached shell/list work
   await activeWorker(page);
   expect(failures).toEqual([]);
   await expect(page.getByText("Milk", { exact: true })).toBeVisible();
+  await openListOptions(page);
   const button = page.getByRole("button", { name: "Enable notifications" });
   await expect(button).toBeEnabled();
   await button.evaluate(element => { element.click(); element.click(); });
@@ -144,6 +150,7 @@ for (const kind of ["redirect", "precache"]) {
     const state = await fixtures(context);
     fault = kind;
     await page.goto(`${origin}/lists/list-1`);
+    await openListOptions(page);
     await expect(page.getByRole("alert")).toContainText(kind === "redirect" ? "could not register" : "could not finish installing");
     expect(failures.length).toBeGreaterThan(0);
     const pageSession = await page.evaluate(() => { window.sessionMarker = "same-page"; return performance.timeOrigin; });
@@ -165,6 +172,7 @@ test("denied permission gives settings feedback without prompting (stubbed permi
   const state = await fixtures(context, "denied");
   await page.goto(`${origin}/lists/list-1`);
   await activeWorker(page);
+  await openListOptions(page);
   await page.getByRole("button", { name: "Enable notifications" }).click();
   await expect(page.getByRole("alert")).toContainText("browser or device settings");
   await page.getByRole("button", { name: "Enable notifications" }).click();
@@ -210,6 +218,7 @@ test("stale worker referencing retired JavaScript recovers without navigation (r
   fault = "stale";
   await page.goto(`${origin}/lists/list-1`);
   await expect(page.getByText("Milk", { exact: true })).toBeVisible();
+  await openListOptions(page);
   await expect(page.getByRole("alert")).toContainText("could not finish installing");
   await expect.poll(() => page.evaluate(() => window.workerStates)).toContain("redundant");
   expect(retiredResponses).toContain(404);

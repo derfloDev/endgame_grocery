@@ -111,14 +111,15 @@ VAPID_CONTACT=mailto:you@example.com
 
 Push opt-in needs HTTPS (loopback is allowed for local tests), `Notification`, `PushManager`,
 an active service worker and the backend VAPID configuration described above. Shared lists
-show the notification action once configuration loading settles. Configuration loading,
+show the notification action in the list options (the ⋮ menu of the list) once configuration
+loading settles; errors appear right below it in that sheet. Configuration loading,
 worker activation and a subscription attempt are separate states. Existing browser
 subscriptions are restored without requesting permission.
 
 The action requests permission only from a user click and prevents duplicate attempts while
 pending. English and German feedback distinguishes configuration, blocked permission,
 registration, installation, activation timeout and subscription/API failures. After a
-recoverable failure is removed, choose **Enable notifications** again in the same page;
+recoverable failure is removed, choose **Enable notifications** in the list options again;
 no reload or cache deletion is required. A worker attempt settles within eight seconds.
 Blocked permission requires changing browser/device settings; the app does not prompt again
 while permission is denied. An absent or temporarily unavailable VAPID key is fetched again

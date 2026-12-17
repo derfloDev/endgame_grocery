@@ -73,9 +73,9 @@ export default function LoginPage(): ReactElement {
         <h1>{t("auth.welcomeBack")}</h1>
         <p>{t("auth.signIn")}</p>
         <form className={styles["auth-form"]} onSubmit={handleSubmit}>
-          {sessionExpired ? <p className="eg-success-banner">{t("auth.sessionExpired")}</p> : null}
-          {successMessage ? <p className="eg-success-banner">{successMessage}</p> : null}
-          {error ? <p className="eg-error-banner">{error}</p> : null}
+          {sessionExpired ? <p className="eg-success-banner" role="status">{t("auth.sessionExpired")}</p> : null}
+          {successMessage ? <p className="eg-success-banner" role="status">{successMessage}</p> : null}
+          {error ? <p className="eg-error-banner" role="alert">{error}</p> : null}
           <div className="eg-field">
             <label htmlFor="login-email">{t("auth.email")}</label>
             <input
@@ -101,20 +101,19 @@ export default function LoginPage(): ReactElement {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-          </div>
-          <div className="button-row">
-            <button className="eg-btn-primary" disabled={isSubmitting} type="submit">
-              {isSubmitting ? t("auth.signingIn") : t("auth.logIn")}
-            </button>
-            <Link className="eg-link" to="/forgot-password">
+            {/* Under the field it belongs to, where people look when the password fails. */}
+            <Link className={`eg-link ${styles["field-link"]}`} to="/forgot-password">
               {t("auth.forgotPassword")}
             </Link>
-            {registrationEnabled ? (
-              <Link className="eg-link" to="/register">
-                {t("auth.createAccount")}
-              </Link>
-            ) : null}
           </div>
+          <button className={`eg-btn-primary ${styles["auth-submit"]}`} disabled={isSubmitting} type="submit">
+            {isSubmitting ? t("auth.signingIn") : t("auth.logIn")}
+          </button>
+          {registrationEnabled ? (
+            <Link className={`eg-link ${styles["auth-alt-link"]}`} to="/register">
+              {t("auth.createAccount")}
+            </Link>
+          ) : null}
         </form>
       </section>
     </main>

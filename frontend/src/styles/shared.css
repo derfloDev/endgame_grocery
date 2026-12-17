@@ -39,6 +39,19 @@
   flex-wrap: wrap;
 }
 
+/* Sheet footers: Cancel on the left, the primary action on the right where the thumb rests,
+   both the same width so neither is a small target. */
+.sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.sheet-actions > button {
+  width: 100%;
+  min-width: 0;
+}
+
 .button-primary,
 .eg-btn,
 .eg-btn-primary,
@@ -55,6 +68,8 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  /* Buttons may be rendered as links (for example "Request a new link"). */
+  text-decoration: none;
   transition:
     transform var(--duration-micro),
     box-shadow var(--duration-micro),
@@ -85,7 +100,7 @@
 
 .eg-btn-ghost {
   border: 1px solid rgba(139, 43, 226, 0.35);
-  color: var(--neon-violet);
+  color: var(--text-accent);
   background: rgba(139, 43, 226, 0.1);
 }
 
@@ -175,7 +190,7 @@
 .eg-chip-purple {
   border: 1px solid rgba(139, 43, 226, 0.28);
   background: rgba(139, 43, 226, 0.12);
-  color: var(--neon-violet);
+  color: var(--text-accent);
 }
 
 .shared-pill,
@@ -194,7 +209,7 @@
 .eg-chip-queued {
   border: 1px solid rgba(61, 68, 112, 0.5);
   background: rgba(61, 68, 112, 0.4);
-  color: var(--text-disabled);
+  color: var(--text-tertiary);
 }
 
 .eg-chip-member-initial {
@@ -281,7 +296,7 @@
 }
 
 .detail-section-label-share {
-  color: var(--neon-violet);
+  color: var(--text-accent);
 }
 
 .entry-section {
@@ -342,7 +357,7 @@
   border: 0;
   border-radius: 999px;
   background: rgba(139, 43, 226, 0.12);
-  color: var(--neon-violet);
+  color: var(--text-accent);
   cursor: pointer;
   font: inherit;
   font-weight: 700;
@@ -359,7 +374,7 @@
 }
 
 .entry-text-done {
-  color: var(--text-disabled);
+  color: var(--text-tertiary);
   text-decoration: line-through;
 }
 

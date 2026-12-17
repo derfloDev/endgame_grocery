@@ -85,6 +85,27 @@ describe("LoginPage submission", () => {
     await act(async () => finish({ token: "session", user: account }));
     await waitFor(() => expect(location().path).toBe("/lists/list-7"));
   });
+
+  it("announces a failed sign-in to screen readers", async () => {
+    vi.mocked(auth.login).mockRejectedValue(new Error("Invalid email or password."));
+    renderPage("/login");
+    await userEvent.type(screen.getByLabelText("Email"), account.email);
+    await userEvent.type(screen.getByLabelText("Password"), "wrong-password");
+    await userEvent.click(screen.getByRole("button", { name: /log in/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Invalid email or password.");
+  });
+});
+
+describe("LoginPage layout", () => {
+  it("places the forgot-password link with the password field, before the log in button", () => {
+    renderPage("/login");
+    const password = screen.getByLabelText("Password");
+    const forgot = screen.getByRole("link", { name: "Forgot password?" });
+    const submit = screen.getByRole("button", { name: /log in/i });
+    expect(password.closest(".eg-field")?.contains(forgot)).toBe(true);
+    expect(password.compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(forgot.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe("RegisterPage invitations", () => {
@@ -152,13 +173,16 @@ describe("ForgotPasswordPage", () => {
 });
 
 describe("ResetPasswordPage", () => {
-  it("does not submit without a reset token", async () => {
+  it("does not submit without a reset token and offers a new link instead of a dead-end form", async () => {
     renderPage("/reset-password");
     expect(screen.getByText(i18next.t("auth.resetTokenRequired"))).toBeTruthy();
-    await userEvent.type(screen.getByLabelText("New password"), "new-password123");
-    await userEvent.click(screen.getByRole("button", { name: /update password/i }));
+    expect(screen.queryByLabelText("New password")).toBeNull();
+    expect(screen.queryByRole("button", { name: /update password/i })).toBeNull();
     expect(resetPassword).not.toHaveBeenCalled();
     expect(location().path).toBe("/reset-password");
+
+    await userEvent.click(screen.getByRole("link", { name: "Request a new link" }));
+    expect(location().path).toBe("/forgot-password");
   });
 
   it("sends the new password and token and redirects to login with the sign-out notice", async () => {

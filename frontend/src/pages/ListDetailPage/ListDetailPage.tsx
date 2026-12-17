@@ -18,12 +18,12 @@ import { useListEvents } from "../../hooks/useListEvents";
 import { useOfflineQueue } from "../../hooks/useOfflineQueue";
 import { usePushNotifications } from "../../hooks/usePushNotifications";
 import { getRecentlyUsedDisplayState } from "../recentlyUsedState";
-import { leaveSharedList } from "../leaveListAction";
 import styles from "./ListDetailPage.module.css";
 import { getListDetailErrorText, isSessionExpiredError } from "./listDetailErrors";
 import { getChangeKind, getInitials } from "./listDetailUtils";
 import { useEntryTiles } from "./useEntryTiles";
 import { useListDetailData } from "./useListDetailData";
+import { useListExitActions } from "./useListExitActions";
 import { useListLifecycleEvents } from "./useListLifecycleEvents";
 import { AddItemSheet, ImageViewerSheet, ListOptionsSheet, RenameListSheet, ShareListSheet } from "./lazySheets";
 import type { Entry } from "../../types";
@@ -87,6 +87,7 @@ export default function ListDetailPage(): ReactElement {
     syncVersion,
     token
   });
+  const { confirmSheet, deleteList, leaveList } = useListExitActions({ listId, listName: list?.name ?? "", token, onError: reportError });
   const shouldShowPushToggle = list !== null && (!list.is_owner || members.length > 1);
   const {
     isReady: isPushReady,
@@ -154,21 +155,6 @@ export default function ListDetailPage(): ReactElement {
     }
   }
 
-  async function handleLeave(): Promise<void> {
-    await leaveSharedList({
-      confirmMessage: t("list.leaveConfirm"),
-      listId,
-      token,
-      onError: reportError,
-      onSuccess: () => navigate("/")
-    });
-  }
-
-  async function handlePushToggle(): Promise<void> {
-    if (isSubscribed) await unsubscribe();
-    else await subscribe();
-  }
-
   const { handleEdit, handleToggle, handleViewImage, normalizedSearchQuery, openEntries, visibleEntries } = useEntryTiles({
     entries,
     onEdit: setEditingEntry,
@@ -212,43 +198,30 @@ export default function ListDetailPage(): ReactElement {
       <div className={styles["detail-content"]}>
         {list ? (
           <div className={styles["detail-meta"]}>
-            <div className="list-card-chips">
-              <span className={list.is_owner ? "eg-chip-purple" : "eg-chip-cyan"}>
-                {list.is_owner ? t("common.owner") : `${t("common.shared")} · ${list.owner_name ?? t("common.anotherMember")}`}
-              </span>
-              {list.is_pending_sync ? <span className="eg-chip-queued">{t("common.queued")}</span> : null}
-              {visibleMemberBadges.length > 0 ? (
-                <div className={styles["detail-member-badges"]}>
-                  {visibleMemberBadges.map((member) => (
-                    <span
-                      key={member.user_id}
-                      className="eg-chip-member-initial"
-                      title={member.display_name}
-                    >
-                      {getInitials(member.display_name)}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            {shouldShowPushToggle && isPushSupported ? (
-              <button
-                className="eg-btn-secondary"
-                disabled={!isPushReady || isPushPending}
-                type="button"
-                onClick={() => void handlePushToggle()}
-              >
-                {isPushPending ? t("detail.notificationsPending") : isSubscribed ? t("detail.notificationsOff") : t("detail.notificationsOn")}
-              </button>
+            {/* As on the overview card, an own list needs no ownership chip; initials show who else uses it. */}
+            {!list.is_owner || list.is_pending_sync || visibleMemberBadges.length > 0 ? (
+              <div className="list-card-chips">
+                {!list.is_owner ? (
+                  <span className="eg-chip-cyan">{`${t("common.shared")} · ${list.owner_name ?? t("common.anotherMember")}`}</span>
+                ) : null}
+                {list.is_pending_sync ? <span className="eg-chip-queued">{t("common.queued")}</span> : null}
+                {visibleMemberBadges.length > 0 ? (
+                  <div className={styles["detail-member-badges"]}>
+                    {visibleMemberBadges.map((member) => (
+                      <span key={member.user_id} aria-label={member.display_name} className="eg-chip-member-initial"
+                        role="img" title={member.display_name}>
+                        {getInitials(member.display_name)}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}
 
-        {shouldShowPushToggle && pushError ? (
-          <div className="detail-banner eg-error-banner" role="alert">{t(`detail.pushErrors.${pushError}`)}</div>
-        ) : null}
         {error && !shouldSuppressEntryError ? (
-          <div className="detail-banner eg-error-banner">{getListDetailErrorText(error, t)}</div>
+          <div className="detail-banner eg-error-banner" role="alert">{getListDetailErrorText(error, t)}</div>
         ) : null}
         {isLoading ? <LoadingState rows={4} /> : null}
 
@@ -260,14 +233,17 @@ export default function ListDetailPage(): ReactElement {
                 <span className="eg-chip-purple">{openEntries.length}</span>
               </div>
 
-              <input
-                aria-label={t("detail.searchPlaceholder")}
-                className={styles["detail-search"]}
-                placeholder={t("detail.searchPlaceholder")}
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-              />
+              {/* Searching an empty list finds nothing; the field returns with the first open entry. */}
+              {openEntries.length > 0 || searchQuery ? (
+                <input
+                  aria-label={t("detail.searchPlaceholder")}
+                  className={styles["detail-search"]}
+                  placeholder={t("detail.searchPlaceholder")}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                />
+              ) : null}
 
               {visibleEntries.length === 0 ? (
                 normalizedSearchQuery ? (
@@ -356,9 +332,18 @@ export default function ListDetailPage(): ReactElement {
       <DeferredSheet open={showOptions}>
         <ListOptionsSheet
           isOwner={list?.is_owner ?? false}
+          // Notifications only make sense for a list someone else uses, and only where push works.
+          notifications={shouldShowPushToggle && isPushSupported ? {
+            error: pushError ? t(`detail.pushErrors.${pushError}`) : "",
+            isDisabled: !isPushReady || isPushPending,
+            isPending: isPushPending,
+            isSubscribed,
+            onToggle: () => void (isSubscribed ? unsubscribe() : subscribe())
+          } : undefined}
           open={showOptions}
           onClose={() => setShowOptions(false)}
-          onLeaveSelect={() => void handleLeave()}
+          onDeleteSelect={() => void deleteList()}
+          onLeaveSelect={() => void leaveList()}
           onRenameSelect={() => setShowRename(true)}
           onShareSelect={() => setShowShare(true)}
         />
@@ -386,6 +371,7 @@ export default function ListDetailPage(): ReactElement {
           onShareSubmit={handleShareSubmit}
         />
       </DeferredSheet>
+      {confirmSheet}
     </div>
   );
 }

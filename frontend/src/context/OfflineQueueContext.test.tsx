@@ -177,6 +177,30 @@ describe("OfflineQueueProvider", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/health", expect.any(Object));
   });
 
+  it("confirms a lost connection with a probe when the browser goes offline with an empty queue", async () => {
+    resetConnectivityForTests();
+    setNavigatorOnline(true);
+    reportRequestOutcome("ok");
+    renderProvider(<OfflineQueueProvider timings={{ REACHABILITY_PROBE_MIN_INTERVAL_MS: 0 }}><OfflineQueueState /></OfflineQueueProvider>);
+    await flushAsyncWork();
+    expect(screen.getByTestId("is-offline").textContent).toBe("false");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Without a connection every request fails.
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    setNavigatorOnline(false);
+    act(() => window.dispatchEvent(new Event("offline")));
+
+    await waitFor(() => expect(screen.getByTestId("is-offline").textContent).toBe("true"));
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/health").length).toBeGreaterThan(0);
+
+    fetchMock.mockResolvedValue(createResponse({ ok: true }));
+    setNavigatorOnline(true);
+    act(() => window.dispatchEvent(new Event("online")));
+
+    await waitFor(() => expect(screen.getByTestId("is-offline").textContent).toBe("false"));
+  });
+
   it("re-probes a known offline state on recovery events with an empty queue", async () => {
     resetConnectivityForTests();
     setNavigatorOnline(true);

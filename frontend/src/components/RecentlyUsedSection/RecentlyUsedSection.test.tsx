@@ -116,4 +116,12 @@ describe("RecentlyUsedSection", () => {
 
     expect(screen.getByRole("button", { name: "Cream" }).querySelector("[data-icon-name]")).toBeTruthy();
   });
+
+  it("gives the dismiss control a hit area of at least 32px (WCAG 2.5.8)", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "RecentlyUsedSection.module.css"), "utf8");
+    const hitAreaRule = css.match(/\.recently-used-chip-dismiss::before\s*\{[^}]*\}/s)?.[0] ?? "";
+
+    expect(css).toMatch(/\.recently-used-chip-dismiss\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/s);
+    expect(hitAreaRule).toMatch(/inset:\s*-4px;/);
+  });
 });

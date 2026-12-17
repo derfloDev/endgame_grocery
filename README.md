@@ -53,6 +53,7 @@ Then open `http://localhost:80`. Database migrations run automatically on start.
 
 - [Setup](docs/SETUP.md) — install, configure and operate a deployment (Docker, environment variables, push notifications, Cloudflare, security).
 - [Development](docs/DEVELOPMENT.md) — local development, tests, CI/CD, architecture and the detailed behavior and API reference.
+- [UX audit](docs/UX_AUDIT.md) — heuristic and accessibility review of every screen, with the changes made and open recommendations.
 - API docs — Swagger UI at `/api/docs/` on a running instance.
 
 ## Built With

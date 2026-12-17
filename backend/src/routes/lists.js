@@ -45,6 +45,8 @@ export function createListRouter({
             owner.display_name AS owner_name,
             (l.owner_id = $1) AS is_owner,
             COALESCE(changes.changed_count, 0)::int AS changed_count,
+            COALESCE(open_entries.open_count, 0)::int AS open_count,
+            COALESCE(members.member_count, 0)::int AS member_count,
             l.created_at,
             activity.last_activity
           FROM lists l
@@ -68,6 +70,18 @@ export function createListRouter({
             FROM entries e
             WHERE e.list_id = l.id
           ) activity ON true
+          -- Open items and members (owner included) feed the overview cards.
+          LEFT JOIN LATERAL (
+            SELECT COUNT(*) AS open_count
+            FROM entries e
+            WHERE e.list_id = l.id
+              AND e.status = 'open'
+          ) open_entries ON true
+          LEFT JOIN LATERAL (
+            SELECT COUNT(*) + 1 AS member_count
+            FROM list_members m
+            WHERE m.list_id = l.id
+          ) members ON true
           WHERE l.owner_id = $1 OR lm.user_id = $1
           ORDER BY l.created_at ASC
         `,
@@ -82,6 +96,8 @@ export function createListRouter({
           owner_name: row.owner_name,
           is_owner: row.is_owner,
           changed_count: Number(row.changed_count ?? 0),
+          open_count: Number(row.open_count ?? 0),
+          member_count: Number(row.member_count ?? 1),
           created_at: row.created_at,
           last_activity: row.last_activity
         }))
