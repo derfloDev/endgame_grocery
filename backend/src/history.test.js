@@ -79,10 +79,52 @@ describe("history routes", () => {
     assert.equal(callCount, 2);
     assert.deepEqual(response.body, {
       history: [
-        { text: "Tomatoes", icon: "IconSalad", details: "Cherry tomatoes" },
-        { text: "Bread", icon: null, details: null }
+        { text: "Tomatoes", icon: "IconSalad", details: "Cherry tomatoes", image_entry_id: null, image_updated_at: null },
+        { text: "Bread", icon: null, details: null, image_entry_id: null, image_updated_at: null }
       ]
     });
+  });
+
+  it("names the done entry that holds an image so clients can copy it", async () => {
+    let callCount = 0;
+    const pool = {
+      async query(sql) {
+        callCount += 1;
+
+        if (callCount === 1) {
+          return { rows: [{ id: "10000000-0000-4000-8000-000000000001" }] };
+        }
+
+        assert.match(sql, /SELECT DISTINCT ON \(text\) id, text, icon, details, image_updated_at, updated_at/);
+
+        return {
+          rows: [
+            {
+              id: "20000000-0000-4000-8000-000000000001",
+              text: "Face cream",
+              icon: null,
+              details: "pink lid",
+              image_updated_at: "2026-12-17T10:00:00.000Z"
+            },
+            { id: "20000000-0000-4000-8000-000000000002", text: "Bread", icon: null, details: null, image_updated_at: null }
+          ]
+        };
+      }
+    };
+
+    const response = await request(createAuthedApp(pool)).get("/api/lists/10000000-0000-4000-8000-000000000001/history");
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.history, [
+      {
+        text: "Face cream",
+        icon: null,
+        details: "pink lid",
+        image_entry_id: "20000000-0000-4000-8000-000000000001",
+        image_updated_at: "2026-12-17T10:00:00.000Z"
+      },
+      { text: "Bread", icon: null, details: null, image_entry_id: null, image_updated_at: null }
+    ]);
   });
 
   it("returns an empty history array when nothing matches", async () => {

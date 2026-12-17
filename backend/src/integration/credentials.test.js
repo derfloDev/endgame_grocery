@@ -1,6 +1,8 @@
 import { after, before, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import pino from "pino";
 import request from "supertest";
 import { createApp } from "../app.js";
@@ -14,6 +16,12 @@ import {
   describeDb,
   signTestToken
 } from "./helpers.js";
+
+// Rolling back to just before the hash migration must also undo every migration added after it.
+const HASH_MIGRATION = "1779979000003_hash_credentials.cjs";
+const MIGRATIONS_SINCE_HASH = readdirSync(path.resolve(import.meta.dirname, "../db/migrations")).filter(
+  (fileName) => fileName.endsWith(".cjs") && fileName >= HASH_MIGRATION
+).length;
 
 describeDb("hashed credentials (PostgreSQL)", () => {
   let db;
@@ -55,8 +63,8 @@ describeDb("hashed credentials (PostgreSQL)", () => {
     const user = await createUser(db.pool);
     const legacyKey = randomUUID().toUpperCase();
 
-    // Roll back the query indexes and hash migration before storing a legacy plaintext key.
-    await db.migrate("down", 2);
+    // Roll back the hash migration and every later one before storing a legacy plaintext key.
+    await db.migrate("down", MIGRATIONS_SINCE_HASH);
     await db.pool.query("UPDATE users SET api_key = $1 WHERE id = $2", [legacyKey, user.id]);
     await db.migrate("up");
 

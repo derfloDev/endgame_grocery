@@ -53,7 +53,7 @@ describe("entry routes", () => {
           return { rows: [{ id: "10000000-0000-4000-8000-000000000001" }] };
         }
 
-        assert.match(sql, /SELECT\s+e\.id,\s+e\.list_id,\s+e\.text,\s+e\.status,\s+e\.icon,\s+e\.details,\s+e\.created_at,\s+e\.updated_at,\s+e\.last_updated_by,/);
+        assert.match(sql, /SELECT\s+e\.id,\s+e\.list_id,\s+e\.text,\s+e\.status,\s+e\.icon,\s+e\.details,\s+e\.created_at,\s+e\.updated_at,\s+e\.last_updated_by,\s+e\.image_updated_at,/);
         assert.match(sql, /LEFT JOIN list_views lv/);
         assert.match(sql, /lv\.last_viewed_at IS NOT NULL/);
         assert.match(sql, /AS is_changed/);

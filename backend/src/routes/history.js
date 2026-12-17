@@ -37,9 +37,9 @@ export function createHistoryRouter({
 
       const result = await pool.query(
         `
-          SELECT text, icon, details
+          SELECT id, text, icon, details, image_updated_at
           FROM (
-            SELECT DISTINCT ON (text) text, icon, details, updated_at
+            SELECT DISTINCT ON (text) id, text, icon, details, image_updated_at, updated_at
             FROM entries
             WHERE list_id = $1
               AND status = 'done'
@@ -59,10 +59,13 @@ export function createHistoryRouter({
       );
 
       res.json({
-        history: result.rows.map(({ text, icon, details }) => ({
+        // `image_entry_id` names the done entry whose image is copied when the item is added again.
+        history: result.rows.map(({ id, text, icon, details, image_updated_at: imageUpdatedAt }) => ({
           text,
           icon,
-          details
+          details,
+          image_entry_id: imageUpdatedAt ? id : null,
+          image_updated_at: imageUpdatedAt ?? null
         }))
       });
     } catch (error) {

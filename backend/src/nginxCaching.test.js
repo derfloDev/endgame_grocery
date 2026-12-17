@@ -80,6 +80,16 @@ describe("nginx caching rules", () => {
   });
 });
 
+describe("nginx request bodies", () => {
+  it("lets entry images (up to 1 MiB) through to the API with room for headers", () => {
+    assert.match(location("/api/"), /^\s*client_max_body_size 2m;$/m);
+  });
+
+  it("does not raise the body limit for the static app", () => {
+    assert.doesNotMatch(serverScopes().server.replace(/location \/api\/ \{[^}]*\}/, ""), /client_max_body_size/);
+  });
+});
+
 describe("nginx compression", () => {
   it("keeps all application gzip settings in server scope and HTTP-only rules outside it", () => {
     const { server, http } = serverScopes();

@@ -43,6 +43,8 @@ Run exactly one app container: the push worker and the live-update (SSE) fan-out
 
 Container startup logs also print the app version twice: once from `docker/entrypoint.sh` before migrations and once in the backend JSON startup log entry.
 
+Entry images are stored in PostgreSQL, not in a separate volume. The browser shrinks every image before uploading (typically 100–300 KB, at most 1 MiB), so the `postgres_data` volume and database dumps grow by that much per image; a database backup therefore also contains the images. Done entries keep their image until the entry is removed (for example when a list exceeds 200 done entries, the oldest is evicted).
+
 The repository's checked-in `docker-compose.yml` is intentionally kept for local development and starts PostgreSQL only.
 
 ### Environment variables
@@ -153,6 +155,8 @@ The production Nginx configuration in `docker/nginx.conf` keeps all four gzip di
 | `/assets/*` | `public, max-age=31536000, immutable` | Vite content-hashes every file name, so a changed file has a new URL |
 | `/service-worker.js`, `/index.html` and the SPA fallback | `no-cache` | Must be revalidated on every load so users never stay on an old shell or on chunk names that no longer exist |
 | `/fonts/*`, `/icon-*.png`, `/manifest.webmanifest` | `public, max-age=86400` | File names are not hashed, so a change reaches users within a day |
+
+The `/api/` location sets `client_max_body_size 2m`. Entry images are uploaded as raw bodies of up to 1 MiB, and the backend enforces that limit itself with a JSON `413 request.too_large`. With nginx's default of 1 MiB, a body just over the limit would get nginx's HTML `413` instead; with 2 MiB, bodies up to 2 MiB reach the backend and get the JSON answer. Bodies over 2 MiB are still rejected by nginx with an HTML `413`, so clients must not expect a JSON body for every `413`. Other locations keep nginx's default.
 
 Every one of these locations repeats the shared security headers (`docker/security-headers.conf`), because nginx does not inherit `add_header` into a location that sets its own; the `/api/` proxy sets none and keeps the server-level headers. `backend/src/nginxCaching.test.js` checks these rules against the configuration text (nginx itself is not started in the unit tests). The Dockerfile runs `nginx -t` after copying both configuration files, checking Alpine's complete installed configuration during CI and release image builds. CI also runs the production-image HTTP smoke check described below. The hashed assets are what lets the service-worker install reuse the browser's cached response for each asset already fetched by the page; the fonts and icons are no longer immutable, but their one-day lifetime serves the same reuse during a cold load. The hashed `/assets/*` files are what lets the service-worker install reuse the browser's cached response for each asset the page already fetched; fonts and icons are no longer immutable, but their one-day lifetime serves the same reuse during a cold load. An earlier model of the production cold load (427,883 bytes counting each path once, about 446 KiB with level 1 gzip) predates the startup bundle split described above and is superseded by the measurement given there; level 5 compression only lowers such figures. None of these numbers was measured against a running Nginx image.
 
