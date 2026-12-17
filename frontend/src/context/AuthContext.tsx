@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { fetchCurrentUser, loginUser, registerUser } from "../api/auth";
 import { notifyAuthSession, publishAuthSession } from "../api/authSession";
 import { clearCachedResources } from "../api/offlineStore";
+import { clearPendingShare } from "../shareTarget/pendingShareStore.js";
 import type { User } from "../types";
 import { SESSION_EXPIRED_REDIRECT_KEY } from "./authStorage";
 
@@ -96,11 +97,13 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
 
   // An explicit logout also wipes the read cache so the next person on this device never sees it.
   // Queued changes stay; they belong to their user and only that user's session replays them.
+  // A photo shared into the app but not saved yet is discarded as well.
   const logout = useCallback((): void => {
     setAuthToken("");
     void clearCachedResources().catch(() => {
       // A failed wipe must not keep the user signed in.
     });
+    void clearPendingShare().catch(() => undefined);
   }, [setAuthToken]);
 
   useEffect(() => {

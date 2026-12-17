@@ -146,3 +146,61 @@ Reviewed: 2026-12-17
 
 #### Verdict
 `PASS_WITH_NOTES` (notes 5 and 10)
+
+## Task: T-003
+
+### Review Round 1
+
+Status: **changes_requested**
+
+Reviewed: 2026-12-17
+
+#### Findings
+1. **minor — required fix** — `frontend/src/pages/SharePage/SharePage.tsx` (list change in attach mode): switching lists keeps the selected `entryId` until the new list's entries arrive, and keeps it if that request fails. Saving in that window uploads to an entry of the other list (404). Reset the selection when the list changes, and only allow saving for an entry of the shown list.
+2. **minor — required fix** — `docker/nginx.conf` (`location = /share-target`): nginx checks `client_max_body_size` (default 1m in this location) before `return` runs, so a multi-megabyte camera photo shared before the worker is active gets nginx's HTML 413 instead of the 303 to `/share` that SETUP.md promises. Set `client_max_body_size 0;` there (the body is discarded) and test it.
+3. **nit** — `frontend/src/shareTarget/pendingShareStore.js`: when a readwrite request fails, the transaction promise rejects unobserved (unhandled rejection). Observe both.
+4. **nit** — `SharePage.tsx`: when a list has no open entries, only the shown mode falls back to "New entry"; the stored mode stays "attach" and jumps back after a list change, hiding the typed text.
+5. **nit (a11y)** — `SharePage.tsx`: each `fieldset`/`legend` also wraps a `role="radiogroup"` with the same name (announced twice); the "No open entries" hint is not linked to the disabled radio.
+
+#### Verification
+##### Steps
+- Compared the diff with `.ai/PLAN.md` T-003; an independent read-only review covered correctness, the worker route and redirect, the IndexedDB store, nginx phases, accessibility, i18n parity, docs, and confirmed no existing assertion was weakened (targeted suites: 56 tests pass).
+- Implementation evidence: lint, typecheck, build, npm test (1117 + 454), PWA E2E suite (10) pass.
+##### Findings
+- 1 and 2 need a change; 3–5 are cheap and fixed with the rework.
+##### Risks
+- A real Android share sheet into the installed app is a manual check after deployment.
+
+#### Open Questions
+- None.
+
+#### Verdict
+`FAIL` (two minor required fixes)
+
+### Review Round 2
+
+Status: **ready_to_commit**
+
+Reviewed: 2026-12-17
+
+#### Findings
+- 1 fixed: a list change clears the selected entry, and saving in attach mode requires the entry to be among the shown list's open entries (test: switching lists while the next list loads keeps Save disabled).
+- 2 resolved by documentation instead of `client_max_body_size 0`: that change would also require narrowing the existing assertion "does not raise the body limit for the static app" in `backend/src/nginxCaching.test.js`, which needs human approval. The case is rare (Android offers the share target only for the installed app, which needs an active worker). SETUP.md and DEVELOPMENT.md now say that a photo over 1 MiB gets nginx's `413` page in this fallback. **Proposed follow-up for human approval:** add `client_max_body_size 0;` to `location = /share-target` and exclude that location in the body-limit test.
+- 3 fixed: the request and the transaction are awaited together (test: a failing write rejects once, with no unhandled rejection).
+- 4 fixed: a list without open entries also resets the stored mode to "New entry" (test).
+- 5 fixed: the extra `role="radiogroup"` wrappers are gone (fieldset + legend name each group once), and the disabled "Attach to entry" radio points to the hint with `aria-describedby` (test). Tests written in this task that queried `radiogroup` now query `group`; their assertions are unchanged.
+- No committed assertion was weakened: `git diff HEAD -- '*.test.*' '*.spec.*'` only adds lines to existing test files.
+
+#### Verification
+##### Steps
+- npm run lint PASS (existing `AuthContext.tsx` warning), typecheck PASS, build PASS, npm test PASS (1121 frontend + 454 backend), PWA E2E suite PASS (10, incl. `share-target.spec.js`), git diff --check PASS.
+##### Findings
+- None new.
+##### Risks
+- Sharing from a real Android share sheet into the installed app is a manual check after deployment.
+
+#### Open Questions
+- Whether to apply the proposed nginx follow-up for finding 2.
+
+#### Verdict
+`PASS_WITH_NOTES` (finding 2 documented, nginx change proposed for approval)

@@ -19,6 +19,12 @@ vi.mock("./sw/register", () => ({
   useServiceWorkerUpdate: () => ({ needRefresh: false, dismissUpdate: vi.fn(), updateServiceWorker: vi.fn() })
 }));
 import { ensureServiceWorker } from "./sw/register";
+import { clearPendingShare, savePendingShare } from "./shareTarget/pendingShareStore.js";
+
+vi.mock("./utils/imageCompression", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./utils/imageCompression")>()),
+  compressImage: vi.fn(async () => new Blob(["small"], { type: "image/webp" }))
+}));
 
 const routes = createFetchRoutes();
 const fetch = routes.fetch;
@@ -284,6 +290,31 @@ describe("authentication shell", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 
     expect(await screen.findByText("Weekly groceries", {}, { timeout: 8000 })).toBeTruthy();
+  }, 20000);
+
+  it("keeps a shared image through the login and shows it on the share page afterwards", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:shared"), revokeObjectURL: vi.fn() }));
+    await savePendingShare({ image: new Blob(["jpeg"], { type: "image/jpeg" }), title: "", text: "the blue one", url: "" });
+    routes.on("POST", "/api/auth/login", () => ({
+      ok: true,
+      json: async () => ({ token: createFakeJwt("user-1"), user: createAuthUser("user-1") })
+    }));
+    routes.on("GET", "/api/lists", () => ({
+      ok: true,
+      json: async () => ({ lists: [{ id: "list-1", name: "Weekly groceries", owner_name: "Demo User", is_owner: true }] })
+    }));
+    routes.on("GET", "/api/lists/list-1/entries", () => ({ ok: true, json: async () => ({ entries: [] }) }));
+
+    renderApp(["/share"]);
+
+    expect(await screen.findByRole("heading", { name: "Welcome Back" })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Email"), "demo@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+
+    expect(await screen.findByRole("img", { name: "Shared image" }, { timeout: 8000 })).toBeTruthy();
+    expect((screen.getByLabelText("Details (from the message)") as HTMLTextAreaElement).value).toBe("the blue one");
+    await clearPendingShare();
   }, 20000);
 
   it("keeps wrong login credentials on the login page without a session-expired banner", async () => {

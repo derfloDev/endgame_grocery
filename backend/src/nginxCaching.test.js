@@ -90,6 +90,18 @@ describe("nginx request bodies", () => {
   });
 });
 
+describe("nginx share target fallback", () => {
+  it("sends a shared POST that reached the origin (no service worker yet) to the share page", () => {
+    const body = location("= /share-target");
+
+    assert.match(body, /^\s*return 303 \/share;$/m);
+    // nginx only sees plain HTTP behind the TLS proxy; an absolute Location would say http://.
+    assert.match(body, /^\s*absolute_redirect off;$/m);
+    assert.equal(cacheControl(body), "no-store");
+    assert.match(body, /include \/etc\/nginx\/security-headers\.conf;/);
+  });
+});
+
 describe("nginx compression", () => {
   it("keeps all application gzip settings in server scope and HTTP-only rules outside it", () => {
     const { server, http } = serverScopes();

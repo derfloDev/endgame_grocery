@@ -155,6 +155,7 @@ The production Nginx configuration in `docker/nginx.conf` keeps all four gzip di
 | `/assets/*` | `public, max-age=31536000, immutable` | Vite content-hashes every file name, so a changed file has a new URL |
 | `/service-worker.js`, `/index.html` and the SPA fallback | `no-cache` | Must be revalidated on every load so users never stay on an old shell or on chunk names that no longer exist |
 | `/fonts/*`, `/icon-*.png`, `/manifest.webmanifest` | `public, max-age=86400` | File names are not hashed, so a change reaches users within a day |
+| `/share-target` | `no-store` | Fallback for a photo shared from Android before the service worker is active: `303` to `/share` with a relative `Location` (`absolute_redirect off`, so the scheme of the TLS proxy in front is kept). nginx's default 1 MiB body limit applies, so a larger photo gets nginx's HTML `413` instead |
 
 The `/api/` location sets `client_max_body_size 2m`. Entry images are uploaded as raw bodies of up to 1 MiB, and the backend enforces that limit itself with a JSON `413 request.too_large`. With nginx's default of 1 MiB, a body just over the limit would get nginx's HTML `413` instead; with 2 MiB, bodies up to 2 MiB reach the backend and get the JSON answer. Bodies over 2 MiB are still rejected by nginx with an HTML `413`, so clients must not expect a JSON body for every `413`. Other locations keep nginx's default.
 
@@ -200,6 +201,17 @@ WAF/managed challenges and rate-limit rules matching `/api/*`, and Challenge Pas
 These are account-side checks; deploying this repository does not change them. Keep API
 authorization protected and do not add a public `/api/*` Access exception. Verify recovery on
 actual Android Chrome/Brave and installed PWAs after deployment without clearing site data.
+
+### Sharing photos into the installed app (Android)
+
+The installed app appears in Android's share sheet (manifest `share_target`; Chromium-based
+browsers on Android only, not iOS and not a browser tab). A shared photo is POSTed to
+`/share-target`, which the service worker answers itself: the photo stays on the device and the
+app opens `/share`, behind the normal app login. Nothing extra needs to be public in Access, and
+no Cloudflare rule is needed. Only when the worker is not active yet does the POST reach the
+origin; nginx then redirects to `/share`, which reports that no image was found (a photo over
+1 MiB gets nginx's `413` page instead). This is rare: Android only offers the share target once
+the app is installed, which needs an active worker.
 
 ### Cloudflare Access: public PWA resources
 

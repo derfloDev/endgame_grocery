@@ -11,6 +11,14 @@ const serviceWorkerSource = readFileSync(
 );
 
 describe("vite worker config", () => {
+  it("lets Android share images and text with the installed app", () => {
+    expect(viteConfigSource).toMatch(/share_target:\s*\{/);
+    expect(viteConfigSource).toMatch(/action:\s*"\/share-target"/);
+    expect(viteConfigSource).toMatch(/method:\s*"POST"/);
+    expect(viteConfigSource).toMatch(/enctype:\s*"multipart\/form-data"/);
+    expect(viteConfigSource).toMatch(/params:\s*\{\s*title:\s*"title",\s*text:\s*"text",\s*url:\s*"url",\s*files:\s*\[\{\s*name:\s*"image",\s*accept:\s*\["image\/\*"\]\s*\}\]\s*\}/);
+  });
+
   it("sends credentials with the PWA manifest request", () => {
     expect(viteConfigSource).toMatch(/useCredentials:\s*true/);
   });

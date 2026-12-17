@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { fetchCurrentUser, loginUser, registerUser } from "../api/auth";
 import { getAuthToken, getCurrentUserId, resetAuthSessionForTests } from "../api/authSession";
 import { clearCachedResources } from "../api/offlineStore";
+import { clearPendingShare } from "../shareTarget/pendingShareStore.js";
 import { AuthProvider, useAuth } from "./AuthContext";
 
 vi.mock("../api/auth", () => ({
@@ -16,7 +17,12 @@ vi.mock("../api/offlineStore", () => ({
   clearCachedResources: vi.fn(async () => undefined)
 }));
 
+vi.mock("../shareTarget/pendingShareStore.js", () => ({
+  clearPendingShare: vi.fn(async () => undefined)
+}));
+
 const clearCachedResourcesMock = vi.mocked(clearCachedResources);
+const clearPendingShareMock = vi.mocked(clearPendingShare);
 const fetchCurrentUserMock = vi.mocked(fetchCurrentUser);
 const loginUserMock = vi.mocked(loginUser);
 const registerUserMock = vi.mocked(registerUser);
@@ -238,6 +244,7 @@ describe("AuthProvider", () => {
       await waitFor(() => expect(getCurrentUserId()).toBe(""));
       expect(getAuthToken()).toBe("");
       expect(clearCachedResourcesMock).toHaveBeenCalledTimes(1);
+      expect(clearPendingShareMock).toHaveBeenCalledTimes(1);
     });
 
     it("keeps the offline cache when the session merely expires", async () => {
@@ -249,6 +256,8 @@ describe("AuthProvider", () => {
 
       await waitFor(() => expect(getCurrentUserId()).toBe(""));
       expect(clearCachedResourcesMock).not.toHaveBeenCalled();
+      // The share was meant for this user; signing in again must still find it.
+      expect(clearPendingShareMock).not.toHaveBeenCalled();
     });
   });
 });

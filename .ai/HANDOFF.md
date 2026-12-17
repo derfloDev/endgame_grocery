@@ -163,3 +163,68 @@ Each entry uses this exact structure. Omit fields marked as role-specific when t
 | Next Role | none |
 
 ---
+
+### T-003 — implement — 2026-12-17T18:10:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | next_task: Android share target. Manifest `share_target` (POST multipart to `/share-target`, fields title/text/url/image). Pending-share store `shareTarget/pendingShareStore.js` (own IndexedDB DB, key `latest`, 24 h expiry, memory fallback without IndexedDB, factory for tests). Worker route `sw/shareTargetHandler.js` (first `image/*` file, trimmed text, always 303 to `/share`, absolute URL from the request). Protected lazy route `/share` with `SharePage` (preview after `compressImage`, New entry / Attach to entry, list chips, details from text/title/url, online-only save, upload failure switches to attach with the new entry, cancel clears). Logout clears the share; an expired session keeps it. nginx `location = /share-target` returns 303 `/share` with `absolute_redirect off` (relative Location behind the TLS proxy, beyond the plan). i18n keys use the `shareTarget.*` prefix because `share.*` belongs to list sharing. Docs in README, DEVELOPMENT.md and SETUP.md. |
+| Files Changed | frontend/{vite.config.ts, src/vite-config.test.ts, src/shareTarget/*, src/sw/{shareTargetHandler.js, shareTargetHandler.test.js, service-worker.js, service-worker.test.js}, src/pages/SharePage/*, src/App.tsx, src/app.test.tsx, src/context/AuthContext.tsx, src/context/AuthContext.test.tsx, src/locales/*/translation.json}; docker/nginx.conf, backend/src/nginxCaching.test.js; e2e/share-target.spec.js, playwright.pwa.config.js; README.md, docs/DEVELOPMENT.md, docs/SETUP.md; .ai/TASKS.md, .ai/HANDOFF.md |
+| Validation | Tests-first (new suites failed first); npm run lint PASS (existing AuthContext.tsx warning), typecheck PASS, build PASS, npm test PASS (1117 frontend + 454 backend), `npx playwright test --config playwright.pwa.config.js --trace off` PASS (10), git diff --check PASS. Manual check after deployment: share a photo from a messenger into the installed app on an Android phone. |
+| Commit | `feat(pwa): share a photo from another Android app straight into a list` |
+| Next Role | review |
+
+---
+
+### T-003 — review — 2026-12-17T18:30:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | next_task review round 1: stale entry selection after a list change and nginx's body limit in front of the `/share-target` fallback are minor required fixes; store rejection handling, mode fallback and duplicate radiogroup names are nits. |
+| Files Changed | .ai/REVIEW.md, .ai/TASKS.md, .ai/HANDOFF.md |
+| Verdict | FAIL |
+| Blocking Findings | 1, 2 (minor, required) |
+| Next Role | implement |
+
+---
+
+### T-003 — implement — 2026-12-17T18:55:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | rework_task: fixed findings 1 (stale entry selection after a list change), 3 (unobserved transaction rejection), 4 (mode fallback kept) and 5 (duplicate group names, hint linked with aria-describedby), each test-first. Finding 2 documented in SETUP.md/DEVELOPMENT.md instead of changing nginx, because the fix needs an existing nginx test narrowed (proposed in REVIEW.md for approval). |
+| Files Changed | frontend/src/{pages/SharePage/*, shareTarget/*}; docs/SETUP.md, docs/DEVELOPMENT.md; .ai/TASKS.md, .ai/HANDOFF.md |
+| Validation | lint PASS (existing warning), typecheck PASS, build PASS, npm test PASS (1121 frontend + 454 backend), PWA E2E PASS (10), git diff --check PASS. |
+| Commit | `feat(pwa): share a photo from another Android app straight into a list` |
+| Next Role | review |
+
+---
+
+### T-003 — review — 2026-12-17T19:05:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | next_task review round 2: findings 1, 3, 4, 5 fixed with tests; finding 2 documented, nginx follow-up proposed for human approval. |
+| Files Changed | .ai/REVIEW.md, .ai/TASKS.md, .ai/HANDOFF.md |
+| Verdict | PASS_WITH_NOTES |
+| Blocking Findings | none |
+| Next Role | implement (commit_task) |
+
+---
+
+### T-003 — implement — 2026-12-17T19:07:00Z
+
+| Field | Value |
+|-------|-------|
+| Agent | claude |
+| Summary | commit_task: review PASS_WITH_NOTES with no open required fixes; marked T-003 done and created the task commit with the next_task handoff message. |
+| Files Changed | .ai/TASKS.md, .ai/HANDOFF.md |
+| Validation | Review round 2 PASS_WITH_NOTES; lint, typecheck, build, npm test (1121 + 454), PWA E2E (10) and diff check passed. |
+| Commit | `feat(pwa): share a photo from another Android app straight into a list` |
+| Next Role | none |
+
+---
