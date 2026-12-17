@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { ReactElement, ReactNode } from "react";
+import { useCloseOnBack } from "../../../hooks/useCloseOnBack";
 import styles from "./BottomSheet.module.css";
 
 interface BottomSheetProps {
@@ -35,6 +36,8 @@ export default function BottomSheet({
   subtitle
 }: BottomSheetProps): ReactElement | null {
   const { t } = useTranslation();
+  // The phone's Back button closes the sheet instead of leaving the page.
+  useCloseOnBack(open, onClose);
 
   if (!open) {
     return null;

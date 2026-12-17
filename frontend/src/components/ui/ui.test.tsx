@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,14 @@ import LoadingState from "./LoadingState/LoadingState";
 import TopBar from "./TopBar/TopBar";
 
 const uiDir = import.meta.dirname;
+
+/** The phone's Back button: the browser drops the topmost sheet entry and fires popstate. */
+function pressPhoneBack(): void {
+  const state = (window.history.state as { egSheets?: string[] } | null) ?? {};
+  const previous = { ...state, egSheets: (state.egSheets ?? []).slice(0, -1) };
+  window.history.replaceState(previous, "");
+  window.dispatchEvent(new PopStateEvent("popstate", { state: previous }));
+}
 
 describe("shared Endgame UI components", () => {
   afterEach(() => {
@@ -107,6 +115,19 @@ describe("shared Endgame UI components", () => {
     expect(dialog.contains(back)).toBe(true);
     expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("for “Milk”")).toBeTruthy();
+  });
+
+  it("closes on the phone's Back button instead of leaving the page", () => {
+    const onClose = vi.fn();
+    render(
+      <BottomSheet open title="Add Item" onClose={onClose}>
+        <p>Form</p>
+      </BottomSheet>
+    );
+
+    act(() => pressPhoneBack());
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("keeps UI primitives in their component folders", () => {

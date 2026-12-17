@@ -84,6 +84,15 @@ vi.mock("../../hooks/useIconSuggestion", () => ({
   })
 }));
 
+
+/** The phone's Back button: the browser drops the topmost sheet entry and fires popstate. */
+function pressPhoneBack(): void {
+  const state = (window.history.state as { egSheets?: string[] } | null) ?? {};
+  const previous = { ...state, egSheets: (state.egSheets ?? []).slice(0, -1) };
+  window.history.replaceState(previous, "");
+  window.dispatchEvent(new PopStateEvent("popstate", { state: previous }));
+}
+
 describe("AddItemSheet", () => {
   afterEach(() => {
     cleanup();
@@ -245,6 +254,25 @@ describe("AddItemSheet", () => {
     expect(screen.getByRole("dialog", { name: "Add Item" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Add to list" }));
     expect(onAdd).toHaveBeenCalledWith("Milch", "IconMilk", "2 L", { kind: "keep" });
+  }, 20000);
+
+  it("returns from the icon view to the entry on the phone's Back button, keeping the sheet open", async () => {
+    const onClose = vi.fn();
+    render(<AddItemSheet listId="list-1" open onAdd={vi.fn()} onClose={onClose} />);
+
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "Milch" } });
+    await userEvent.click(screen.getByRole("button", { name: "All icons" }));
+    expect(screen.getByRole("dialog", { name: "Choose icon" })).toBeTruthy();
+
+    act(() => pressPhoneBack());
+
+    expect(screen.getByRole("dialog", { name: "Add Item" })).toBeTruthy();
+    expect(screen.getByTestId("add-item-icon-browser").hidden).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => pressPhoneBack());
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   }, 20000);
 
   it("does not pop up the keyboard on touch screens: focus goes to Back instead of the search field", async () => {

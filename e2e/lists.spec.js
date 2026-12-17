@@ -183,6 +183,43 @@ test.describe("shopping lists", () => {
     await expect(page.getByText(itemText)).toBeVisible();
   });
 
+  test("the Back button closes the add sheet and stays on the list", async ({ page, request }) => {
+    const { token } = await setupLoggedInUser(page, request);
+    const list = await createListByApi(request, token, "Back Button Pantry");
+    const sheetEntries = () => page.evaluate(() => (window.history.state?.egSheets ?? []).length);
+
+    await page.goto(`/lists/${list.id}`);
+    const addItemSheet = page.getByRole("dialog", { name: "Add Item" });
+
+    // Back on the open sheet closes it; the list stays.
+    await page.getByRole("button", { name: "Add" }).click();
+    await expect(addItemSheet).toBeVisible();
+    await page.goBack();
+    await expect(addItemSheet).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/lists/${list.id}$`));
+    await expect(page.getByText("Back Button Pantry", { exact: true })).toBeVisible();
+
+    // Back in the icon view returns to the entry first.
+    await page.getByRole("button", { name: "Add" }).click();
+    await addItemSheet.getByRole("textbox", { name: "Item", exact: true }).fill("Milk");
+    await addItemSheet.getByRole("button", { name: "All icons" }).click();
+    await expect(page.getByRole("dialog", { name: "Choose icon" })).toBeVisible();
+    await page.goBack();
+    await expect(addItemSheet).toBeVisible();
+    await expect(addItemSheet.getByRole("textbox", { name: "Item", exact: true })).toHaveValue("Milk");
+    await page.goBack();
+    await expect(addItemSheet).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/lists/${list.id}$`));
+
+    // A sheet closed with Cancel leaves no extra entry: the next Back leaves the list.
+    await page.getByRole("button", { name: "Add" }).click();
+    await addItemSheet.getByRole("button", { name: "Cancel" }).click();
+    await expect(addItemSheet).toBeHidden();
+    await expect.poll(sheetEntries).toBe(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
   test("marks an item as done in a shopping list", async ({ page, request }) => {
     const { token } = await setupLoggedInUser(page, request);
     const list = await createListByApi(request, token, "Endgame Checklist");

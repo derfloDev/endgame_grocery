@@ -5,6 +5,7 @@ import { ChevronLeft, LayoutGrid } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { formatIconName, ICON_REGISTRY, ICON_REGISTRY_KEYS, resolveIconName } from "../../data/iconRegistry";
 import { useAutocomplete } from "../../hooks/useAutocomplete";
+import { useCloseOnBack } from "../../hooks/useCloseOnBack";
 import { useIconSuggestion } from "../../hooks/useIconSuggestion";
 import { primeIconWorker } from "../../workers/iconWorkerClient";
 import AutocompleteSuggestions from "../AutocompleteSuggestions/AutocompleteSuggestions";
@@ -176,6 +177,9 @@ export default function AddItemSheet({
     setShowIconBrowser(false);
     setIconBrowserSearchText("");
   }
+
+  // Back in the icon view returns to the entry, like the Back button in the sheet header.
+  useCloseOnBack(open && showIconBrowser, closeIconBrowser);
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>): void {
     const value = event.target.value;
